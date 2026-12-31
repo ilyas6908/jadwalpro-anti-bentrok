@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Calendar,
   Clock,
@@ -47,11 +47,18 @@ import {
   Shield,
   Building2,
   MonitorSmartphone,
+  KeyRound,
+  Volume2,
+  VolumeX,
+  BellRing,
+  IdCard,
 } from 'lucide-react';
 import HoverTooltipEngine from './components/HoverTooltipEngine.jsx';
 import CalendarAgendaCard from './components/CalendarAgendaCard.jsx';
 import GuideSection from './components/GuideSection.jsx';
+import LiveNowCard from './components/LiveNowCard.jsx';
 import { exportScheduleToExcel } from './utils/excelExport.js';
+import { playSchoolBell, parseTimeRange } from './utils/bellAudio.js';
 import {
   APP_VERSION,
   APP_BUILD,
@@ -245,6 +252,12 @@ export default function App() {
   const [sentWaIds, setSentWaIds] = useState([]);
   const [showWaBubble, setShowWaBubble] = useState(false);
   const [printAllMode, setPrintAllMode] = useState(false);
+  const [printTeacherCardTarget, setPrintTeacherCardTarget] = useState('');
+  const [bellEnabled, setBellEnabled] = useState(() => loadLS('jp_bell_enabled', false));
+  const bellLastFiredRef = useRef('');
+  const [adminPin, setAdminPin] = useState(() => loadLS('jp_admin_pin', ''));
+  const [showPinModal, setShowPinModal] = useState(false);
+  const [pinInput, setPinInput] = useState('');
 
   // Teacher Form
   const [editingTeacherId, setEditingTeacherId] = useState(null);
@@ -320,6 +333,7 @@ export default function App() {
         setShowNotifPopover(false);
         setShowShareModal(false);
         setShowInstallModal(false);
+        setShowPinModal(false);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -358,6 +372,43 @@ export default function App() {
     setShowInstallModal(true);
   };
 
+  // Bell Auto-Chime Checker (tiap 15 detik memeriksa pergantian jam & istirahat)
+  useEffect(() => {
+    if (!bellEnabled) return;
+    const weekdays = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const checkBell = () => {
+      const now = new Date();
+      const dayName = weekdays[now.getDay()];
+      if (!activeDays.includes(dayName)) return;
+      const maxP = dayName === 'Jumat' ? fridayMaxPeriod : PERIODS.length;
+      const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const minuteKey = `${now.toISOString().slice(0, 10)}|${hhmm}`;
+      if (bellLastFiredRef.current === minuteKey) return;
+
+      for (const p of PERIODS) {
+        if (p > maxP) continue;
+        const r = parseTimeRange(periodTimes[p]);
+        if (r && r.startStr === hhmm) {
+          bellLastFiredRef.current = minuteKey;
+          playSchoolBell('lesson');
+          showToast(`Bel Otomatis: Masuk Jam Ke-${p} (${hhmm})`, 'info');
+          return;
+        }
+        if (breakAfter[p]) {
+          const br = parseTimeRange(breakAfter[p]);
+          if (br && br.startStr === hhmm) {
+            bellLastFiredRef.current = minuteKey;
+            playSchoolBell('break');
+            showToast(`Bel Otomatis: ${breakAfter[p]}`, 'info');
+            return;
+          }
+        }
+      }
+    };
+    checkBell();
+    const timer = setInterval(checkBell, 15000);
+    return () => clearInterval(timer);
+  }, [bellEnabled, activeDays, fridayMaxPeriod, periodTimes, breakAfter]);
   // Typing Effect
   const [phraseIdx, setPhraseIdx] = useState(0);
   const [typedText, setTypedText] = useState('');
@@ -386,6 +437,8 @@ export default function App() {
       localStorage.setItem('jp_dark', JSON.stringify(darkMode));
       localStorage.setItem('jp_accent', JSON.stringify(accentKey));
       localStorage.setItem('jp_hover_tips', JSON.stringify(hoverTipsEnabled));
+      localStorage.setItem('jp_bell_enabled', JSON.stringify(bellEnabled));
+      localStorage.setItem('jp_admin_pin', JSON.stringify(adminPin));
       localStorage.setItem('jp_role_mode', JSON.stringify(userRole));
       localStorage.setItem('jp_school', JSON.stringify(school));
       localStorage.setItem('jp_classes', JSON.stringify(classes));
@@ -411,6 +464,8 @@ export default function App() {
     darkMode,
     accentKey,
     hoverTipsEnabled,
+    bellEnabled,
+    adminPin,
     userRole,
     school,
     classes,
@@ -572,6 +627,11 @@ export default function App() {
       window.location.href = `${window.location.origin}${window.location.pathname}`;
       return;
     }
+    if (isPublicMode && adminPin) {
+      setPinInput('');
+      setShowPinModal(true);
+      return;
+    }
     setUserRole((r) => {
       const next = r === 'admin' ? 'publik' : 'admin';
       showToast(
@@ -580,6 +640,25 @@ export default function App() {
       );
       return next;
     });
+  };
+
+  const handleVerifyAdminPin = (e) => {
+    e.preventDefault();
+    if (pinInput.trim() === String(adminPin).trim()) {
+      setUserRole('admin');
+      setShowPinModal(false);
+      setPinInput('');
+      showToast('PIN benar! Mode Admin Kurikulum aktif.', 'success');
+    } else {
+      showToast('PIN Admin tidak sesuai.', 'error');
+    }
+  };
+
+  const handleOpenPrintTeacherCard = (targetId) => {
+    setActiveTab('jadwal');
+    setPrintAllMode(false);
+    setPrintTeacherCardTarget(targetId);
+    setTimeout(() => window.print(), 180);
   };
 
   const handleCopyShareLink = async (useSnapshot = true) => {
@@ -1613,6 +1692,30 @@ export default function App() {
                 </div>
               </div>
 
+              {/* Sekarang Mengajar Siapa? (Live KBM + Bel Sekolah Otomatis) */}
+              <LiveNowCard
+                activeDays={activeDays}
+                fridayMaxPeriod={fridayMaxPeriod}
+                periodTimes={periodTimes}
+                breakAfter={breakAfter}
+                schedules={schedules}
+                teachers={teachers}
+                classes={classes}
+                bellEnabled={bellEnabled}
+                onToggleBell={() => {
+                  setBellEnabled((b) => {
+                    const next = !b;
+                    showToast(`Bel Sekolah Otomatis: ${next ? 'Aktif' : 'Nonaktif'}`, 'info');
+                    return next;
+                  });
+                }}
+                onTestBell={() => {
+                  playSchoolBell('lesson');
+                  showToast('Memutar nada uji bel sekolah...', 'info');
+                }}
+                accent={accent}
+              />
+
               {/* Statistik */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 {[
@@ -1986,18 +2089,33 @@ export default function App() {
                   >
                     <Printer className="w-3.5 h-3.5" /> Cetak
                   </button>
-                  <button
-                    onClick={() => {
-                      setPrintAllMode(true);
-                      setTimeout(() => window.print(), 150);
-                    }}
-                    data-tip-title="Cetak Semua Rombel"
-                    data-tip-cat="Cetak / PDF"
-                    data-tip-desc="Menyiapkan seluruh halaman jadwal kelas untuk dicetak atau disimpan menjadi PDF sekaligus."
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-purple-600 hover:bg-purple-700 text-white"
-                  >
-                    <Printer className="w-3.5 h-3.5" /> Cetak Semua Kelas
-                  </button>
+                    <button
+                      onClick={() => {
+                        setPrintTeacherCardTarget('');
+                        setPrintAllMode(true);
+                        setTimeout(() => window.print(), 150);
+                      }}
+                      data-tip-title="Cetak Semua Rombel"
+                      data-tip-cat="Cetak / PDF"
+                      data-tip-desc="Menyiapkan seluruh halaman jadwal kelas untuk dicetak atau disimpan menjadi PDF sekaligus."
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-purple-600 hover:bg-purple-700 text-white"
+                    >
+                      <Printer className="w-3.5 h-3.5" /> Cetak Semua Kelas
+                    </button>
+                    <button
+                      onClick={() =>
+                        handleOpenPrintTeacherCard(
+                          viewMode === 'teacher' && selectedTeacherId ? selectedTeacherId : 'ALL'
+                        )
+                      }
+                      data-tip-title="Cetak Kartu Mengajar Guru"
+                      data-tip-cat="Cetak / PDF"
+                      data-tip-desc="Mencetak kartu jadwal personal guru lengkap dengan QR Code tautan pribadi & tanda tangan Kepala Sekolah."
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-700 text-white"
+                    >
+                      <IdCard className="w-3.5 h-3.5" />{' '}
+                      {viewMode === 'teacher' ? 'Cetak Kartu Guru' : 'Cetak Semua Kartu Guru'}
+                    </button>
                   {!isPublicMode && (
                     <button
                       onClick={handleResetSchedules}
@@ -2076,7 +2194,7 @@ export default function App() {
               </div>
 
               {/* Tabel Jadwal */}
-              {!printAllMode && (
+              {!printAllMode && !printTeacherCardTarget && (
                 <div className="overflow-x-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3">
                   <div className="hidden print:block">
                     {renderLetterhead(
@@ -2276,6 +2394,117 @@ export default function App() {
                     </table>
                   )}
                   <div className="hidden print:block">{renderSignatureBlock()}</div>
+                </div>
+              )}
+
+              {/* Cetak Kartu Mengajar Personal per Guru */}
+              {printTeacherCardTarget && (
+                <div className="space-y-8">
+                  <div className="no-print flex justify-between items-center p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                    <span className="text-xs font-bold">
+                      Pratinjau Kartu Mengajar Personal Guru ({printTeacherCardTarget === 'ALL' ? `${teachers.length} Guru` : '1 Guru'})
+                    </span>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => window.print()}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white"
+                      >
+                        <Printer className="w-3.5 h-3.5" /> Cetak Sekarang
+                      </button>
+                      <button
+                        onClick={() => setPrintTeacherCardTarget('')}
+                        className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800"
+                      >
+                        Tutup Pratinjau
+                      </button>
+                    </div>
+                  </div>
+
+                  {(printTeacherCardTarget === 'ALL'
+                    ? teachers
+                    : teachers.filter((t) => t.id === printTeacherCardTarget)
+                  ).map((tc) => {
+                    const tcTotalJp = teacherJpMap[tc.id] || 0;
+                    const teacherPublicUrl =
+                      typeof window !== 'undefined'
+                        ? `${window.location.origin}/?guru=${encodeURIComponent(tc.code || tc.id)}&mode=publik`
+                        : `https://jadwalpro-anti-bentrok.vercel.app/?guru=${encodeURIComponent(tc.code || tc.id)}&mode=publik`;
+                    const teacherQr = `https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=${encodeURIComponent(teacherPublicUrl)}`;
+
+                    return (
+                      <div
+                        key={tc.id}
+                        className="print-page p-6 rounded-2xl bg-white text-slate-900 border border-slate-300 space-y-4"
+                      >
+                        {renderLetterhead('KARTU TUGAS MENGAJAR PERSONAL GURU')}
+                        <div className="flex items-center justify-between gap-4 p-3 rounded-xl bg-slate-50 border border-slate-300 text-xs">
+                          <div className="grid sm:grid-cols-2 gap-x-6 gap-y-1 flex-1">
+                            <p><b>Nama Guru:</b> {tc.name}</p>
+                            <p><b>Mata Pelajaran:</b> {tc.subject} ({tc.code})</p>
+                            <p><b>Ruangan Khusus:</b> {tc.room || 'Reguler'}</p>
+                            <p><b>Total Beban:</b> {tcTotalJp} / {tc.maxJp || 24} JP</p>
+                            <p><b>No. WhatsApp:</b> {formatWaDisplay(tc.wa) || '-'}</p>
+                            <p><b>Kelas Diampu:</b> {(tc.assignedClasses || []).join(', ') || '-'}</p>
+                          </div>
+                          <div className="text-center shrink-0">
+                            <img src={teacherQr} alt={`QR ${tc.code}`} className="w-20 h-20 border border-slate-300 p-0.5 bg-white mx-auto" />
+                            <span className="text-[9px] text-slate-500 block mt-0.5">Scan Jadwal Online</span>
+                          </div>
+                        </div>
+
+                        <table className="w-full text-[11px] border-collapse">
+                          <thead>
+                            <tr className="bg-slate-100">
+                              <th className="p-1.5 border border-slate-400 w-24">Jam / Waktu</th>
+                              {activeDays.map((day) => (
+                                <th key={day} className="p-1.5 border border-slate-400">{day}</th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {PERIODS.map((period) => (
+                              <React.Fragment key={period}>
+                                <tr>
+                                  <td className="p-1.5 border border-slate-400 text-center">
+                                    <div className="font-bold">Jam {period}</div>
+                                    <div className="text-[9px]">{periodTimes[period] || ''}</div>
+                                  </td>
+                                  {activeDays.map((day) => {
+                                    const sl = schedules.find(
+                                      (s) => s.day === day && s.period === period && s.teacherId === tc.id
+                                    );
+                                    return (
+                                      <td key={day} className="p-1.5 border border-slate-400 text-center">
+                                        {sl ? (
+                                          <>
+                                            <div className="font-bold">{sl.className}</div>
+                                            <div className="text-[9px]">{tc.room && tc.room !== 'Reguler' ? tc.room : tc.subject}</div>
+                                          </>
+                                        ) : (
+                                          '-'
+                                        )}
+                                      </td>
+                                    );
+                                  })}
+                                </tr>
+                                {breakAfter[period] && (
+                                  <tr>
+                                    <td
+                                      colSpan={activeDays.length + 1}
+                                      className="p-1 text-center text-[10px] font-bold bg-slate-200 text-slate-700 border border-slate-400"
+                                    >
+                                      {breakAfter[period]}
+                                    </td>
+                                  </tr>
+                                )}
+                              </React.Fragment>
+                            ))}
+                          </tbody>
+                        </table>
+                        {renderSignatureBlock()}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
 
@@ -2733,6 +2962,12 @@ export default function App() {
                             >
                               <Eye className="w-3 h-3" /> Lihat Jadwal
                             </button>
+                            <button
+                              onClick={() => handleOpenPrintTeacherCard(t.id)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-cyan-500/15 text-cyan-600 dark:text-cyan-300 hover:bg-cyan-600 hover:text-white"
+                            >
+                              <IdCard className="w-3 h-3" /> Kartu
+                            </button>
                             {!isPublicMode && (
                               <>
                                 <button
@@ -3087,6 +3322,50 @@ export default function App() {
                     alt="QR Code Aplikasi"
                     className="w-24 h-24 rounded-xl border border-slate-200 dark:border-slate-700 bg-white p-1 shrink-0"
                   />
+                </div>
+
+                {/* Keamanan PIN Admin */}
+                <div className="rounded-2xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-bold text-sm flex items-center gap-2">
+                      <KeyRound className={`w-4 h-4 ${accent.text}`} /> PIN Keamanan Mode Admin
+                    </h3>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        adminPin
+                          ? 'bg-emerald-500/15 text-emerald-500'
+                          : 'bg-slate-200 dark:bg-slate-800 text-slate-500'
+                      }`}
+                    >
+                      {adminPin ? 'PIN Aktif' : 'Belum Diatur'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    Jika PIN diisi (4–6 digit), pengunjung di Mode Baca Publik wajib memasukkan PIN sebelum bisa kembali ke Mode Admin.
+                  </p>
+                  <div className="flex gap-2">
+                    <input
+                      type="password"
+                      inputMode="numeric"
+                      maxLength={6}
+                      placeholder="Masukkan PIN baru (4-6 digit)..."
+                      value={adminPin}
+                      onChange={(e) => setAdminPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      className="flex-1 px-3 py-2 rounded-xl text-xs bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                    />
+                    {adminPin && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdminPin('');
+                          showToast('PIN Admin dinonaktifkan.', 'info');
+                        }}
+                        className="px-3 py-2 rounded-xl text-xs font-bold bg-rose-500/15 text-rose-500 hover:bg-rose-600 hover:text-white transition"
+                      >
+                        Hapus PIN
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -3468,14 +3747,78 @@ export default function App() {
           </div>
         )}
 
-        {/* Floating Kiosk Exit Button */}
+        {/* Floating Kiosk Exit & Bell Controls */}
         {kioskMode && (
-          <button
-            onClick={() => setKioskMode(false)}
-            className="no-print fixed bottom-4 right-4 z-50 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-slate-900/90 text-white text-xs font-bold border border-slate-700 shadow-xl"
+          <div className="no-print fixed bottom-4 right-4 z-50 flex items-center gap-2">
+            <button
+              onClick={() => setBellEnabled((b) => !b)}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-bold border shadow-xl ${
+                bellEnabled
+                  ? 'bg-emerald-600 text-white border-emerald-500'
+                  : 'bg-slate-900/90 text-white border-slate-700'
+              }`}
+            >
+              {bellEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+              Bel: {bellEnabled ? 'ON' : 'OFF'}
+            </button>
+            <button
+              onClick={() => {
+                playSchoolBell('lesson');
+                showToast('Tes bel sekolah diputar.', 'info');
+              }}
+              className="inline-flex items-center gap-1 px-3 py-2 rounded-full bg-amber-500 text-slate-950 text-xs font-bold shadow-xl"
+            >
+              <BellRing className="w-3.5 h-3.5" /> Tes Bel
+            </button>
+            <button
+              onClick={() => setKioskMode(false)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-slate-900/90 text-white text-xs font-bold border border-slate-700 shadow-xl"
+            >
+              <Minimize2 className="w-3.5 h-3.5" /> Keluar Mode Kiosk
+            </button>
+          </div>
+        )}
+
+        {/* Modal Verifikasi PIN Admin */}
+        {showPinModal && (
+          <div
+            className="no-print fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={() => setShowPinModal(false)}
           >
-            <Minimize2 className="w-3.5 h-3.5" /> Keluar Mode Kiosk
-          </button>
+            <form
+              onSubmit={handleVerifyAdminPin}
+              className="w-full max-w-xs rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-5 space-y-3 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <h4 className="font-bold text-sm flex items-center gap-1.5">
+                  <KeyRound className="w-4 h-4 text-amber-500" /> Masukkan PIN Admin
+                </h4>
+                <button type="button" onClick={() => setShowPinModal(false)}>
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <p className="text-[11px] text-slate-500">
+                Masukkan PIN 4–6 digit untuk membuka akses edit Mode Admin Kurikulum.
+              </p>
+              <input
+                autoFocus
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                value={pinInput}
+                onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="••••"
+                className="w-full px-3 py-2.5 text-center tracking-[0.4em] font-black text-base rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:border-teal-500"
+              />
+              <button
+                type="submit"
+                className={`w-full py-2.5 rounded-xl text-xs font-bold text-white ${accent.btn}`}
+              >
+                Buka Mode Admin
+              </button>
+            </form>
+          </div>
         )}
 
         {/* Modal Broadcast WA */}

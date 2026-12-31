@@ -44,8 +44,9 @@ export default function GuideSection({ appVersion, appBuild, accent, onNavigate 
       badge: 'Ekspor & Cetak',
       steps: [
         'Klik tombol Excel (.xlsx) di tab Jadwal untuk mengunduh workbook 3 sheet sekaligus: Jadwal Per Kelas, Matriks Induk, dan Rekap JP Guru.',
-        'Di menu Lainnya → Pengaturan & Kop Sekolah, unggah Logo Kabupaten & Sekolah, lalu cetak per kelas atau Cetak Semua Kelas lengkap dengan tanda tangan Kepala Sekolah.',
-        'Aktifkan Mode Kiosk untuk tampilan layar penuh bersih di TV informasi ruang guru.',
+        'Gunakan Cetak Kartu Guru (di tab Jadwal atau kartu tiap guru) untuk mencetak kartu tugas mengajar personal lengkap dengan QR Code tautan pribadi & tanda tangan Kepala Sekolah.',
+        'Di menu Lainnya → Pengaturan & Kop Sekolah, unggah Logo Kabupaten & Sekolah, atur PIN keamanan Admin (4–6 digit), lalu cetak per kelas atau Cetak Semua Kelas.',
+        'Aktifkan Mode Kiosk untuk tampilan TV informasi ruang guru lengkap dengan sakelar Bel Sekolah Otomatis berbasis Web Audio.',
       ],
     },
     {
@@ -73,6 +74,7 @@ export default function GuideSection({ appVersion, appBuild, accent, onNavigate 
       title: '6. Kalender 1 Bulan, Notifikasi Lonceng & Pintasan Keyboard',
       badge: 'Produktivitas',
       steps: [
+        'Di Beranda tersedia panel Live "Sekarang Mengajar Siapa?" yang memantau jam KBM berjalan secara real-time sekaligus tombol Bel Sekolah Otomatis.',
         'Kalender 1 bulan interaktif tampil langsung di bawah kartu statistik Beranda; klik tanggal untuk melihat/menambah agenda (Admin) atau membaca detail (Publik).',
         'Agenda baru menyalakan badge merah berkedip pada Gelembung WA dan Lonceng Topbar.',
         'Pintasan: Ctrl + K (Pencarian Cepat), Alt + H (Hidup/Matikan Tooltip Hover Menu), dan sakelar Mode Gelap/Terang.',
