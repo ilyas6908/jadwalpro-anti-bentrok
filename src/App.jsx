@@ -65,13 +65,10 @@ import LiveNowCard from './components/LiveNowCard.jsx';
 import ExamSchedulePanel from './components/ExamSchedulePanel.jsx';
 import PiketInvalPanel from './components/PiketInvalPanel.jsx';
 import ScheduleAnalyticsPanel from './components/ScheduleAnalyticsPanel.jsx';
-import {
-  exportScheduleToExcel,
-  downloadExcelTeacherTemplate,
-  parseTeachersFromExcel,
-  exportMonthlyReportToExcel,
-} from './utils/excelExport.js';
+import EkskulAndShiftPanel from './components/EkskulPanel.jsx';
 import { playSchoolBell, parseTimeRange } from './utils/bellAudio.js';
+import { optimizeScheduleGaps } from './utils/scheduleOptimizer.js';
+import { exportTeacherScheduleToIcs } from './utils/icsExport.js';
 import {
   SUPABASE_SQL_SNIPPET,
   pushStateToSupabase,
@@ -281,6 +278,27 @@ export default function App() {
     })
   );
   const [showAnalytics, setShowAnalytics] = useState(false);
+  const [showShiftEkskul, setShowShiftEkskul] = useState(false);
+  const [shiftConfig, setShiftConfig] = useState(() =>
+    loadLS('jp_shift_cfg', {
+      enabled: false,
+      siangPrefixes: ['VIII'],
+      siangStartTime: '12:30',
+      siangJpDuration: 35,
+    })
+  );
+  const [ekskulList, setEkskulList] = useState(() =>
+    loadLS('jp_ekskul_list', [
+      {
+        id: 'eks_1',
+        name: 'Pramuka & Paskibra',
+        day: 'Sabtu',
+        time: '15:00 - 16:30',
+        coach: 'Pembina Ekskul',
+        location: 'Lapangan Utama',
+      },
+    ])
+  );
   const bellLastFiredRef = useRef('');
   const [adminPin, setAdminPin] = useState(() => loadLS('jp_admin_pin', ''));
   const [showPinModal, setShowPinModal] = useState(false);
@@ -504,6 +522,8 @@ export default function App() {
       localStorage.setItem('jp_bell_enabled', JSON.stringify(bellEnabled));
       localStorage.setItem('jp_tts_enabled', JSON.stringify(ttsEnabled));
       localStorage.setItem('jp_bell_cfg', JSON.stringify(bellConfig));
+      localStorage.setItem('jp_shift_cfg', JSON.stringify(shiftConfig));
+      localStorage.setItem('jp_ekskul_list', JSON.stringify(ekskulList));
       localStorage.setItem('jp_admin_pin', JSON.stringify(adminPin));
       localStorage.setItem('jp_inval_logs', JSON.stringify(invalLogs));
       localStorage.setItem('jp_exam_config', JSON.stringify(examConfig));
@@ -537,6 +557,8 @@ export default function App() {
     bellEnabled,
     ttsEnabled,
     bellConfig,
+    shiftConfig,
+    ekskulList,
     adminPin,
     invalLogs,
     examConfig,
@@ -730,8 +752,9 @@ export default function App() {
     }
   };
 
-  const handleExportMonthlyReport = () => {
+  const handleExportMonthlyReport = async () => {
     try {
+      const { exportMonthlyReportToExcel } = await import('./utils/excelExport.js');
       exportMonthlyReportToExcel({
         school,
         schoolYear,
@@ -746,10 +769,21 @@ export default function App() {
     }
   };
 
+  const handleDownloadExcelTemplate = async () => {
+    try {
+      const { downloadExcelTeacherTemplate } = await import('./utils/excelExport.js');
+      downloadExcelTeacherTemplate();
+      showToast('Template Excel (.xlsx) berhasil diunduh!', 'success');
+    } catch {
+      showToast('Gagal mengunduh template Excel.', 'error');
+    }
+  };
+
   const handleImportExcel = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
+      const { parseTeachersFromExcel } = await import('./utils/excelExport.js');
       const imported = await parseTeachersFromExcel(file);
       if (imported.length === 0) {
         showToast('Tidak ada data guru valid di file Excel.', 'error');
@@ -761,6 +795,40 @@ export default function App() {
       showToast('Gagal membaca file Excel (.xlsx / .xls).', 'error');
     }
     e.target.value = '';
+  };
+
+  const handleOptimizeGaps = () => {
+    if (isPublicMode) return;
+    const { nextSchedules, movedCount } = optimizeScheduleGaps({
+      schedules,
+      classes,
+      teachers,
+      activeDays,
+      fridayMaxPeriod,
+    });
+    if (movedCount === 0) {
+      showToast('Jadwal sudah optimal, tidak ada gap yang perlu digeser.', 'info');
+      return;
+    }
+    setSchedules(nextSchedules);
+    showToast(`Berhasil merapikan ${movedCount} slot agar jadwal lebih padat tanpa bentrok!`, 'success');
+  };
+
+  const handleExportTeacherIcs = (teacher) => {
+    const ok = exportTeacherScheduleToIcs({
+      teacher,
+      school,
+      schoolYear,
+      semester,
+      activeDays,
+      schedules,
+      periodTimes,
+    });
+    if (ok) {
+      showToast(`Kalender .ics untuk ${teacher.name} diunduh (siap impor Google/Apple Calendar)!`, 'success');
+    } else {
+      showToast('Belum ada jam mengajar terjadwal untuk guru ini.', 'info');
+    }
   };
 
   const handleCustomBellAudioUpload = (e) => {
@@ -866,8 +934,9 @@ export default function App() {
     }
   };
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     try {
+      const { exportScheduleToExcel } = await import('./utils/excelExport.js');
       exportScheduleToExcel({
         school,
         schoolYear,
@@ -2162,6 +2231,15 @@ export default function App() {
                       >
                         <MessageCircle className="w-3.5 h-3.5" /> Kirim WA
                       </button>
+                      <button
+                        onClick={() => handleExportTeacherIcs(teachers.find((t) => t.id === selectedTeacherId))}
+                        data-tip-title="Ekspor Kalender .ics (Google/Apple)"
+                        data-tip-cat="Kalender"
+                        data-tip-desc="Unduh jadwal mengajar guru ini ke format .ics untuk pengingat Google/Apple Calendar."
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white"
+                      >
+                        <Calendar className="w-3.5 h-3.5" /> Kalender .ics
+                      </button>
                     </>
                   )}
                   {viewMode === 'matrix' && (
@@ -2211,6 +2289,15 @@ export default function App() {
                         className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-white ${accent.btn}`}
                       >
                         <Wand2 className="w-3.5 h-3.5" /> Generate
+                      </button>
+                      <button
+                        onClick={handleOptimizeGaps}
+                        data-tip-title="Rapikan Gap Jadwal Otomatis"
+                        data-tip-cat="Optimasi"
+                        data-tip-desc="Memadatkan jam kosong di tengah kelas & mengurangi jeda tunggu panjang guru tanpa bentrok."
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-700 text-white"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" /> Rapikan Gap
                       </button>
                       <button
                         onClick={handleUndoSchedule}
@@ -2263,6 +2350,19 @@ export default function App() {
                     }`}
                   >
                     <BarChart3 className="w-3.5 h-3.5" /> Analitik
+                  </button>
+                  <button
+                    onClick={() => setShowShiftEkskul((v) => !v)}
+                    data-tip-title="Multi-Shift & Ekskul Sore"
+                    data-tip-cat="Jadwal"
+                    data-tip-desc="Atur shift Pagi/Siang per jenjang kelas dan jadwal ekstrakurikuler sore sekolah."
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition ${
+                      showShiftEkskul
+                        ? 'bg-amber-600 text-white'
+                        : 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-600 hover:text-white'
+                    }`}
+                  >
+                    <Sparkles className="w-3.5 h-3.5" /> Shift & Ekskul
                   </button>
                   <button
                     onClick={() => setKioskMode((k) => !k)}
@@ -2422,6 +2522,21 @@ export default function App() {
                 />
               )}
 
+              {/* Multi-Shift Pagi/Siang & Ekstrakurikuler Sore */}
+              {showShiftEkskul && (
+                <EkskulAndShiftPanel
+                  activeDays={activeDays}
+                  classes={classes}
+                  shiftConfig={shiftConfig}
+                  setShiftConfig={setShiftConfig}
+                  ekskulList={ekskulList}
+                  setEkskulList={setEkskulList}
+                  isPublicMode={isPublicMode}
+                  accent={accent}
+                  showToast={showToast}
+                />
+              )}
+
               {/* Tabel Jadwal */}
               {!printAllMode && !printTeacherCardTarget && (
                 <div className="overflow-x-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3">
@@ -2447,12 +2562,32 @@ export default function App() {
                         </tr>
                       </thead>
                       <tbody>
-                        {PERIODS.map((period) => (
+                        {PERIODS.map((period) => {
+                          const isSiangClass =
+                            viewMode === 'class' &&
+                            shiftConfig.enabled &&
+                            (shiftConfig.siangPrefixes || []).includes(selectedClass.split('-')[0]);
+                          const activeTimesMap = isSiangClass
+                            ? buildScheduleTimes({
+                                startTime: shiftConfig.siangStartTime || '12:30',
+                                jpDuration: Number(shiftConfig.siangJpDuration) || 35,
+                                break1After: 3,
+                                break1Duration: 15,
+                                break2After: 0,
+                                break2Duration: 0,
+                              }).times
+                            : periodTimes;
+                          return (
                           <React.Fragment key={period}>
                             <tr>
                               <td className="p-2 border border-slate-200 dark:border-slate-700 text-center bg-slate-50 dark:bg-slate-900/50">
-                                <div className="font-bold">Jam {period}</div>
-                                <div className="text-[10px] text-slate-500">{periodTimes[period] || ''}</div>
+                                <div className="font-bold">
+                                  Jam {period}
+                                  {isSiangClass && (
+                                    <span className="ml-1 text-[9px] text-amber-500">Siang</span>
+                                  )}
+                                </div>
+                                <div className="text-[10px] text-slate-500">{activeTimesMap[period] || ''}</div>
                               </td>
                               {activeDays.map((day) => {
                                 const slot = schedules.find(
@@ -2571,7 +2706,8 @@ export default function App() {
                               </tr>
                             )}
                           </React.Fragment>
-                        ))}
+                          );
+                        })}
                       </tbody>
                     </table>
                   ) : (
@@ -3083,7 +3219,7 @@ export default function App() {
                   {!isPublicMode && (
                     <>
                       <button
-                        onClick={downloadExcelTeacherTemplate}
+                        onClick={handleDownloadExcelTemplate}
                         data-tip-title="Unduh Template Excel (.xlsx)"
                         data-tip-cat="Excel"
                         data-tip-desc="Mengunduh template Excel (.xlsx) untuk impor data guru Dapodik / Kurikulum."
@@ -3223,6 +3359,12 @@ export default function App() {
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-cyan-500/15 text-cyan-600 dark:text-cyan-300 hover:bg-cyan-600 hover:text-white"
                             >
                               <IdCard className="w-3 h-3" /> Kartu
+                            </button>
+                            <button
+                              onClick={() => handleExportTeacherIcs(t)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-600 hover:text-white"
+                            >
+                              <Calendar className="w-3 h-3" /> .ics
                             </button>
                             {!isPublicMode && (
                               <>

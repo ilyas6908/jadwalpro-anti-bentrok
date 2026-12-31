@@ -1,6 +1,6 @@
 {
   "name": "JadwalPro Anti-Bentrok",
-  "version": "2.5.0",
-  "build": "20261231-6",
-  "notes": "v2.5.0: Impor langsung data guru dari Excel (.xlsx/.xls), Laporan Kelebihan JP & Piket Bulanan (.xlsx), Analitik Heatmap Kepadatan & Deteksi Gap Guru, serta Kustomisasi Teks Bel TTS & Upload Audio Bel MP3."
+  "version": "2.6.0",
+  "build": "20261231-7",
+  "notes": "v2.6.0: Optimasi Gap Otomatis ('Rapikan Gap'), Ekspor Kalender Guru .ics (Google/Apple Calendar), Mode Multi-Shift Pagi/Siang & Ekstrakurikuler Sore, serta Code-Splitting Vite."
 }

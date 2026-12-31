@@ -1,14 +1,13 @@
-# JadwalPro Anti-Bentrok — SMPN 1 Gondang (`v2.5.0`)
+# JadwalPro Anti-Bentrok — SMPN 1 Gondang (`v2.6.0`)
 
 Aplikasi web penyusun jadwal pelajaran sekolah anti-bentrok berbasis **React + Vite + Tailwind CSS** yang menerapkan seluruh standar **PAKETAPLIKASI.MD**.
 
 ## Fitur Utama
-- **Generator Jadwal Anti-Bentrok 1-Klik (Guru + Ruangan Khusus + Batas JP/Hari)**: Mendukung sistem 5/6 hari, pembatasan jam Jumat, penguncian slot tetap, anti-bentrok ruangan praktik (`Lab IPA`, `Lab TIK`, `Lapangan PJOK`), batas maksimal JP per hari, drag-and-drop, dan Undo.
-- **Analitik Heatmap Kepadatan & Deteksi Gap**: Peta kepadatan Hari × Jam, deteksi jam kosong di tengah jadwal kelas, dan deteksi jeda kosong panjang guru (`>= 2 JP`).
-- **Impor Langsung Excel (`.xlsx`) & Ekspor Laporan Lengkap**: Impor guru dari Excel/CSV, ekspor workbook jadwal 3-sheet (`.xlsx`), serta laporan bulanan **Kelebihan JP & Log Piket/Inval (`.xlsx`)**.
-- **Live KBM, Bel Otomatis MP3 Kustom & Suara Pengumuman TTS (`id-ID`)**: Pantau *Sekarang Mengajar Siapa?* secara real-time, unggah audio bel MP3/WAV kustom, dan ubah teks pengumuman TTS.
-- **Mode Guru Piket & Inval + Jadwal Ujian & Pengawas Anti-Bentrok**: Tunjuk guru pengganti & kirim surat tugas WA, serta acak pengawas ruang PTS/PAS/ASAS tanpa bentrok.
-- **Cetak Kop Surat 2 Baris, Kartu Mengajar Guru, Mode Admin ber-PIN, PWA Multi-Device & Cloud Sync (Opsional)**.
+- **Generator Jadwal Anti-Bentrok + Optimasi Gap ("Rapikan Gap")**: Susun jadwal seluruh rombel tanpa bentrok guru/ruangan khusus/batas JP/hari, lalu padatkan jam kosong di tengah kelas & kurangi jeda tunggu guru otomatis.
+- **Mode Multi-Shift (Pagi & Siang) & Jadwal Ekstrakurikuler Sore**: Atur jenjang shift pagi/siang beserta jam mulainya serta daftar ekstrakurikuler sore sekolah.
+- **Ekspor Kalender Guru (`.ics`) + Impor/Ekspor Excel (`.xlsx`)**: Unduh jadwal guru ke Google/Apple Calendar (`.ics`), impor langsung guru dari Excel Dapodik, serta ekspor laporan Kelebihan JP & Piket Bulanan.
+- **Analitik Heatmap Kepadatan, Live KBM & Bel MP3/TTS (`id-ID`)**: Pantau *Sekarang Mengajar Siapa?*, bunyikan bel MP3/Web Audio + suara pengumuman TTS, serta mode Guru Piket/Inval & Jadwal Ujian/Pengawas anti-bentrok.
+- **PWA Multi-Device, Code-Splitting Ringan, Mode Admin ber-PIN & Cloud Sync (Opsional)**.
 
 ## Menjalankan Secara Lokal
 ```bash

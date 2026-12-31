@@ -25,7 +25,8 @@ export default function GuideSection({ appVersion, appBuild, accent, onNavigate 
         'Buka tab Guru → isi nama guru, mapel, kode singkat, No. WA (+628...), target JP/minggu, batas JP/hari, ruangan khusus (jika ada), serta kelas yang diampu.',
         'Atau gunakan Template Excel (.xlsx) / Import Excel langsung dari file Dapodik/Kurikulum maupun Import CSV untuk memasukkan puluhan guru sekaligus.',
         'Masuk ke tab Jadwal → pilih Semester, Jumlah Hari (5 atau 6 hari), batas jam Jumat, serta centang Kunci Upacara/Pramuka bila perlu.',
-        'Klik Generate untuk menyusun jadwal seluruh rombel tanpa bentrok guru maupun ruangan secara otomatis.',
+        'Klik Generate untuk menyusun jadwal seluruh rombel tanpa bentrok guru maupun ruangan secara otomatis, lalu gunakan tombol Rapikan Gap untuk memadatkan jam kosong di tengah kelas & mengurangi jeda tunggu guru.',
+        'Klik Shift & Ekskul di tab Jadwal untuk mengatur jenjang kelas Shift Pagi/Siang serta jadwal ekstrakurikuler sore.',
       ],
     },
     {
@@ -66,6 +67,7 @@ export default function GuideSection({ appVersion, appBuild, accent, onNavigate 
       badge: 'Komunikasi',
       steps: [
         'Di tab Jadwal tersedia panel Deteksi Guru Kosong Real-Time: pilih Hari dan Jam ke- untuk melihat daftar guru yang tidak mengajar/izin.',
+        'Di tab Jadwal (mode Per Guru) atau pada kartu tiap guru, klik tombol Kalender .ics untuk mengunduh jadwal ke Google Calendar / Apple Calendar HP lengkap dengan pengingat 15 menit sebelum mengajar.',
         'Klik nama guru kosong atau tombol Kirim WA untuk langsung mengirim jadwal personal via WhatsApp (otomatis format +628XXXXXX).',
         'Gunakan tombol Broadcast WA untuk mengirim jadwal ke seluruh guru satu per satu dengan penanda status Terkirim.',
       ],
