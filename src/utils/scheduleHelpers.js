@@ -1,5 +1,72 @@
-export const APP_VERSION = '2.7.0';
-export const APP_BUILD = '20261231-8';
+export const APP_VERSION = '2.8.0';
+export const BUILD_NUMBER = 9;
+export const APP_BUILD = '20261231-9';
+
+export const CHANGELOG_HISTORY = [
+  {
+    version: '2.8.0',
+    buildNumber: 9,
+    build: '20261231-9',
+    date: '31 Des 2026',
+    summary: 'Notifikasi pembaruan versi otomatis (anti-loop), Riwayat Versi (Changelog), & Footer Versi/Build ke-N di bagian bawah aplikasi.',
+  },
+  {
+    version: '2.7.0',
+    buildNumber: 8,
+    build: '20261231-8',
+    date: '31 Des 2026',
+    summary: 'Paket Simulasi Guru Kurikulum Merdeka 24 Rombel (VII-A s/d IX-H), RLS Policy Supabase & Auto-Tarik Cloud saat buka.',
+  },
+  {
+    version: '2.6.0',
+    buildNumber: 7,
+    build: '20261231-7',
+    date: '31 Des 2026',
+    summary: 'Optimasi Gap Otomatis (Rapikan Gap), Ekspor Kalender Guru (.ics), Mode Multi-Shift Pagi/Siang & Ekskul Sore, serta Code-Splitting Vite.',
+  },
+  {
+    version: '2.5.0',
+    buildNumber: 6,
+    build: '20261231-6',
+    date: '31 Des 2026',
+    summary: 'Impor langsung Excel (.xlsx/.xls), Laporan Kelebihan JP & Piket Bulanan (.xlsx), Analitik Heatmap & Gap Guru, serta Kustomisasi Bel MP3/TTS.',
+  },
+  {
+    version: '2.4.0',
+    buildNumber: 5,
+    build: '20261231-5',
+    date: '31 Des 2026',
+    summary: 'Mode Guru Piket & Inval (+WA surat tugas), Pengumuman Suara Bel TTS Bahasa Indonesia, Jadwal Ujian & Pengawas Anti-Bentrok, & Cloud Sync.',
+  },
+  {
+    version: '2.3.0',
+    buildNumber: 4,
+    build: '20261231-4',
+    date: '31 Des 2026',
+    summary: 'Kartu Live Sekarang Mengajar Siapa?, Bel Sekolah Otomatis, PIN Keamanan Mode Admin, dan Cetak Kartu Mengajar Personal per Guru.',
+  },
+  {
+    version: '2.2.1',
+    buildNumber: 3,
+    build: '20261231-3',
+    date: '31 Des 2026',
+    summary: 'Kop Surat 2 Baris (Dinas Pendidikan di bawah Pemerintah Kab. Mojokerto) & Dukungan Instalasi PWA Multi-Device lengkap.',
+  },
+  {
+    version: '2.2.0',
+    buildNumber: 2,
+    build: '20261231-2',
+    date: '31 Des 2026',
+    summary: 'Ekspor Excel (.xlsx) 3-Sheet, Anti-Bentrok Ruangan Khusus & Maks JP/Hari, Mode Baca Publik, & Link Snapshot QR.',
+  },
+  {
+    version: '2.1.0',
+    buildNumber: 1,
+    build: '20261231-1',
+    date: '31 Des 2026',
+    summary: 'Penerapan standar PAKETAPLIKASI.MD: Magic Border, Editorial 2-Kolom, Kalender 1-Bulan Beranda + Badge WA/Lonceng, Hover Tooltip Engine, & Guide.',
+  },
+];
 
 export const SPECIAL_ROOMS = [
   'Reguler',

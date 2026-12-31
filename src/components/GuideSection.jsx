@@ -15,7 +15,7 @@ import {
   Building2,
 } from 'lucide-react';
 
-export default function GuideSection({ appVersion, appBuild, accent, onNavigate }) {
+export default function GuideSection({ appVersion, buildNumber, appBuild, accent, onNavigate }) {
   const sections = [
     {
       icon: Wand2,
@@ -98,7 +98,7 @@ export default function GuideSection({ appVersion, appBuild, accent, onNavigate 
           </div>
           <h2 className="text-xl font-black">Panduan Lengkap Penggunaan Aplikasi</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Versi v{appVersion} (Build {appBuild}) • Standar PAKETAPLIKASI.MD + Fitur Terapan
+            Versi v{appVersion} • Build ke-{buildNumber || '?'} ({appBuild}) • Standar PAKETAPLIKASI.MD (15 Pilar)
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

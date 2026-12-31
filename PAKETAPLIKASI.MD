@@ -2,11 +2,11 @@
 
 > **Status:** Paket Standar Wajib Aktif  
 > **Pemilik:** Ilyas (`ilyas6908` / `ilyas6908@gmail.com`)  
-> **Aturan Otomatis:** Setiap kali membuat **aplikasi web baru** (atau meningkatkan aplikasi yang sudah ada), **terapkan seluruh 13 modul di bawah ini secara otomatis** tanpa perlu diminta ulang.
+> **Aturan Otomatis:** Setiap kali membuat **aplikasi web baru** (atau meningkatkan aplikasi yang sudah ada), **terapkan seluruh 15 modul di bawah ini secara otomatis** tanpa perlu diminta ulang.
 
 ---
 
-## Ringkasan Cepat (Checklist 13 Pilar)
+## Ringkasan Cepat (Checklist 15 Pilar)
 
 - [ ] **1. Linear Magic Border** — Cahaya `conic-gradient` berputar mulus mengelilingi kartu unggulan gelap tipis.
 - [ ] **2. Gradient Text Effect** — Judul utama besar dengan `background-clip: text` multi-warna bergerak lembut.
@@ -21,6 +21,8 @@
 - [ ] **11. Bottom Navigation Bar 5-Slot Multi-Device** — `Home`, 3 menu utama aplikasi, dan **`Lainnya`** (membuka *drawer* semua menu sisa). Wajib responsif di **HP, Tablet, iOS, iPad, Android, PC, Laptop, Mac** (`env(safe-area-inset-bottom)`).
 - [ ] **12. Koneksi Akun GitHub & Vercel** — Verifikasi sesi `gh` & `vercel` ke akun `ilyas6908` (`ilyas6908@gmail.com`) tanpa pernah menyimpan token/kredensial di kode atau `.md`.
 - [ ] **13. Auto-Push GitHub & Auto-Deploy Vercel** — Setiap selesai membuat/mengubah aplikasi: uji/cek sintaks → `git commit` & `git push origin main` → deploy produksi Vercel (`--prod --yes`) → verifikasi HTTP `200 OK` → laporkan URL aktif.
+- [ ] **14. Auto-Update Petunjuk & Sinkron Versi** — Perbarui Petunjuk (`Guide`), tooltip hover, dan samakan seluruh angka versi (`sw.js`, `version.json`, `APP_VERSION`, `APP_BUILD`, `BUILD_NUMBER`).
+- [ ] **15. Notifikasi Perubahan Versi, Changelog & Footer `Versi / Build ke-N`** — Siapkan notifikasi perubahan versi (cek `/version.json` & catatan rilis sekali tampil per versi baru, anti-loop), catat riwayat versi (*Changelog*), dan tampilkan **`Versi X.Y.Z • Build ke-N`** di bagian bawah aplikasi.
 
 ---
 
@@ -235,3 +237,13 @@ Setiap kali aplikasi selesai dibuat atau diperbarui:
 - Jangan pernah meng-commit data sensitif/pribadi (seperti `seed-data.js` berisi data siswa/KTP/KK asli) ke repositori publik.
 - Selalu sanitasi URL eksternal (izinkan hanya `https://`, `http://`, atau rute relatif aman) serta escape input pengguna (`esc()` / `textContent`) untuk mencegah XSS.
 - Format semua nomor telepon/WhatsApp secara seragam menjadi **`+628XXXXXX`**.
+
+---
+
+## 15. Notifikasi Perubahan Aplikasi, Riwayat Versi & Footer `Versi / Build ke-N` (Wajib Semua Aplikasi)
+- **Pencatatan Versi & Build Terstruktur:** setiap perubahan aplikasi wajib menaikkan `APP_VERSION`, `BUILD_NUMBER` (`Build ke-N`), `APP_BUILD`, `version.json` (`version`, `buildNumber`, `build`, `notes`, `changelog`), dan `sw.js`, serta menambahkan entri baru pada **Riwayat Versi (Changelog)** di dalam aplikasi.
+- **Notifikasi Perubahan Otomatis (Anti-Loop):**
+  - Aplikasi memeriksa `/version.json?t=<timestamp>` (`cache: 'no-store'`) saat dibuka & berkala; bila `version` atau `buildNumber` di server lebih baru daripada `APP_VERSION`/`BUILD_NUMBER` lokal, tampilkan notifikasi **"Versi Baru Tersedia (vX.Y.Z • Build ke-N)"** beserta tombol **Muat Ulang**.
+  - Saat pengguna pertama kali membuka versi baru (`localStorage.getItem('<app>_seen_version') !== currentKey`), tampilkan notifikasi/banner **"Pembaruan Aplikasi: Versi X.Y.Z (Build ke-N)"** berisi ringkasan perubahan terbaru dan simpan kunci versi di `localStorage` ketika ditutup agar tidak pernah muncul berulang kali (*anti-loop*).
+- **Footer Wajib di Bagian Bawah Halaman:** setiap aplikasi web wajib menampilkan catatan versi di bagian bawah konten utama (tepat di atas *Bottom Navigation Bar* dengan jarak aman `no-print`), misalnya:
+  `Nama Aplikasi • Versi X.Y.Z (Build ke-N • YYYYMMDD-N)` yang dapat diklik untuk membuka modal **Riwayat Versi & Catatan Pembaruan**.

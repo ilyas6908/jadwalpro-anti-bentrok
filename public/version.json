@@ -1,6 +1,7 @@
 {
   "name": "JadwalPro Anti-Bentrok",
-  "version": "2.7.0",
-  "build": "20261231-8",
-  "notes": "v2.7.0: Paket Simulasi Guru Kurikulum Merdeka 24 Rombel (VII-A s/d IX-H), RLS Policy Supabase siap pakai + Auto-Tarik Cloud saat buka, dan verifikasi live end-to-end."
+  "version": "2.8.0",
+  "buildNumber": 9,
+  "build": "20261231-9",
+  "notes": "v2.8.0 (Build ke-9): Notifikasi pembaruan versi otomatis (anti-loop), Riwayat Versi (Changelog), Footer Versi/Build ke-N di bagian bawah halaman, & penambahan Pilar 15 ke PAKETAPLIKASI.MD."
 }

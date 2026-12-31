@@ -66,6 +66,7 @@ import ExamSchedulePanel from './components/ExamSchedulePanel.jsx';
 import PiketInvalPanel from './components/PiketInvalPanel.jsx';
 import ScheduleAnalyticsPanel from './components/ScheduleAnalyticsPanel.jsx';
 import EkskulAndShiftPanel from './components/EkskulPanel.jsx';
+import VersionStatusAndModal from './components/VersionStatusAndModal.jsx';
 import { playSchoolBell, parseTimeRange } from './utils/bellAudio.js';
 import { optimizeScheduleGaps } from './utils/scheduleOptimizer.js';
 import { exportTeacherScheduleToIcs } from './utils/icsExport.js';
@@ -77,6 +78,7 @@ import {
 } from './utils/cloudSync.js';
 import {
   APP_VERSION,
+  BUILD_NUMBER,
   APP_BUILD,
   SPECIAL_ROOMS,
   INITIAL_SCHOOL,
@@ -1746,7 +1748,7 @@ export default function App() {
                 <div className="min-w-0">
                   <h1 className="text-sm font-black leading-tight truncate">{school.name}</h1>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                    JadwalPro v{APP_VERSION} • {schoolYear} ({semester})
+                    JadwalPro v{APP_VERSION} (Build ke-{BUILD_NUMBER}) • {schoolYear} ({semester})
                   </p>
                 </div>
               </div>
@@ -3487,6 +3489,7 @@ export default function App() {
           {activeTab === 'guide' && (
             <GuideSection
               appVersion={APP_VERSION}
+              buildNumber={BUILD_NUMBER}
               appBuild={APP_BUILD}
               accent={accent}
               onNavigate={(tab) => setActiveTab(tab)}
@@ -3980,6 +3983,9 @@ export default function App() {
           )}
         </main>
 
+        {/* Notifikasi Versi Baru, Changelog & Footer Versi/Build ke-N */}
+        {!kioskMode && <VersionStatusAndModal accent={accent} />}
+
         {/* 11: Bottom Navigation Bar 5-Slot Multi-Device */}
         {!kioskMode && (
           <nav className="no-print fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-t border-slate-200 dark:border-teal-500/30 px-2 pt-1.5 pb-[max(8px,env(safe-area-inset-bottom))]">
@@ -4070,7 +4076,7 @@ export default function App() {
                 <div>
                   <h4 className="font-black text-sm">Menu Lainnya & Utilitas</h4>
                   <p className="text-[11px] text-slate-500">
-                    JadwalPro v{APP_VERSION} • Build {APP_BUILD}
+                    JadwalPro v{APP_VERSION} • Build ke-{BUILD_NUMBER} ({APP_BUILD})
                   </p>
                 </div>
                 <button
