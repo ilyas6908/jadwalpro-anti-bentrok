@@ -1,5 +1,5 @@
-export const APP_VERSION = '2.2.0';
-export const APP_BUILD = '20261231-2';
+export const APP_VERSION = '2.2.1';
+export const APP_BUILD = '20261231-3';
 
 export const SPECIAL_ROOMS = [
   'Reguler',

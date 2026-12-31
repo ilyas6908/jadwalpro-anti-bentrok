@@ -1,9 +1,49 @@
 {
+  "id": "/",
   "name": "JadwalPro Anti-Bentrok SMPN 1 Gondang",
   "short_name": "JadwalPro",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
   "background_color": "#071019",
   "theme_color": "#0d9488",
-  "description": "Aplikasi penyusun jadwal pelajaran anti-bentrok untuk sekolah."
+  "lang": "id-ID",
+  "description": "Aplikasi penyusun jadwal pelajaran anti-bentrok untuk sekolah (HP, Tablet, iOS, iPad, Android, PC, Laptop, Mac).",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Lihat & Susun Jadwal",
+      "short_name": "Jadwal",
+      "url": "/?mode=admin",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Mode Baca Publik",
+      "short_name": "Publik",
+      "url": "/?mode=publik",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
 }

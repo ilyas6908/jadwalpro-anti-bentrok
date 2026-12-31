@@ -1,6 +1,6 @@
 {
   "name": "JadwalPro Anti-Bentrok",
-  "version": "2.2.0",
-  "build": "20261231-2",
-  "notes": "v2.2.0: Ekspor Excel (.xlsx) 3-sheet, anti-bentrok ruangan khusus & batas JP/hari, Mode Admin vs Mode Baca Publik, serta tautan publik per kelas/guru (?kelas / ?guru / #jp=...) dengan QR Code dinamis."
+  "version": "2.2.1",
+  "build": "20261231-3",
+  "notes": "v2.2.1: Perbaikan kop surat (Dinas Pendidikan di baris bawah Pemerintah Kabupaten Mojokerto) & PWA multi-device lengkap (ikon 192/512/maskable, Apple/iOS meta, precache SW, dan tombol Instal Aplikasi)."
 }

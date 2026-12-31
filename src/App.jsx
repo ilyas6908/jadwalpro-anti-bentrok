@@ -46,6 +46,7 @@ import {
   Eye,
   Shield,
   Building2,
+  MonitorSmartphone,
 } from 'lucide-react';
 import HoverTooltipEngine from './components/HoverTooltipEngine.jsx';
 import CalendarAgendaCard from './components/CalendarAgendaCard.jsx';
@@ -127,6 +128,12 @@ export default function App() {
   const [showDrawer, setShowDrawer] = useState(false);
   const [showNotifPopover, setShowNotifPopover] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState(null);
+  const [isStandalone, setIsStandalone] = useState(() =>
+    typeof window !== 'undefined' &&
+    (window.matchMedia?.('(display-mode: standalone)')?.matches || window.navigator?.standalone === true)
+  );
+  const [showInstallModal, setShowInstallModal] = useState(false);
 
   const [activeTab, setActiveTab] = useState(() =>
     initialUrl.kelas || initialUrl.guru ? 'jadwal' : 'beranda'
@@ -312,11 +319,44 @@ export default function App() {
         setShowDrawer(false);
         setShowNotifPopover(false);
         setShowShareModal(false);
+        setShowInstallModal(false);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
+  // PWA Install Prompt Multi-Device (Android, Desktop Chrome/Edge, iOS/iPadOS detection)
+  useEffect(() => {
+    const onBeforeInstall = (e) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(e);
+    };
+    const onAppInstalled = () => {
+      setDeferredInstallPrompt(null);
+      setIsStandalone(true);
+      setShowInstallModal(false);
+      showToast('JadwalPro berhasil dipasang di perangkat Anda!', 'success');
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onAppInstalled);
+    };
+  }, []);
+
+  const handleInstallPwa = async () => {
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      if (outcome === 'accepted') {
+        setDeferredInstallPrompt(null);
+      }
+      return;
+    }
+    setShowInstallModal(true);
+  };
 
   // Typing Effect
   const [phraseIdx, setPhraseIdx] = useState(0);
@@ -1234,8 +1274,11 @@ export default function App() {
         )}
       </div>
       <div className="flex-1 text-center leading-tight">
-        <p className="text-[11px] font-bold uppercase tracking-wider">
-          Pemerintah Kabupaten Mojokerto • Dinas Pendidikan
+        <p className="text-[11px] font-bold uppercase tracking-wider leading-snug">
+          Pemerintah Kabupaten Mojokerto
+        </p>
+        <p className="text-[11px] font-bold uppercase tracking-wider leading-snug">
+          Dinas Pendidikan
         </p>
         <h2 className="text-lg font-black uppercase tracking-wide mt-0.5">{school.name}</h2>
         <p className="text-[11px] mt-0.5">{school.address}</p>
@@ -1372,6 +1415,19 @@ export default function App() {
                     />
                   ))}
                 </div>
+
+                {!isStandalone && (
+                  <button
+                    onClick={handleInstallPwa}
+                    data-tip-title="Instal Aplikasi Multi-Device"
+                    data-tip-cat="PWA"
+                    data-tip-desc="Pasang JadwalPro di HP Android, iPhone/iPad, Tablet, Windows, atau Mac seperti aplikasi native."
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-2 min-h-[40px] rounded-xl text-[11px] font-bold text-white transition ${accent.btn}`}
+                  >
+                    <MonitorSmartphone className="w-3.5 h-3.5" />
+                    <span className="hidden lg:inline">Instal App</span>
+                  </button>
+                )}
 
                 <button
                   onClick={() => setShowCmdPalette(true)}
@@ -3194,6 +3250,25 @@ export default function App() {
                 <button
                   onClick={() => {
                     setShowDrawer(false);
+                    handleInstallPwa();
+                  }}
+                  data-tip-title="Instal Aplikasi Multi-Device"
+                  data-tip-cat="PWA"
+                  data-tip-desc="Pasang aplikasi di HP Android, iOS/iPadOS, Windows, atau Mac."
+                  className="w-full flex items-center justify-between p-3 rounded-2xl text-xs font-bold bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 hover:border-teal-500 transition"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <MonitorSmartphone className="w-4 h-4 text-teal-500" />
+                    {isStandalone ? 'Aplikasi Sudah Terpasang' : 'Instal Aplikasi (HP / Tablet / PC / Mac)'}
+                  </span>
+                  <span className="text-[10px] font-bold text-teal-500">
+                    {isStandalone ? 'Aktif' : 'Instal'}
+                  </span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setShowDrawer(false);
                     handleToggleRoleMode();
                   }}
                   data-tip-title="Ubah Mode Akses (Admin/Publik)"
@@ -3338,6 +3413,57 @@ export default function App() {
               <p className="text-[10px] text-slate-500 leading-relaxed">
                 <b>Link Snapshot</b> menyertakan jadwal & agenda aktif langsung di URL (`#jp=...`) dalam mode baca publik sehingga guru/wali murid di HP lain langsung melihat jadwal terbaru Anda.
               </p>
+            </div>
+          </div>
+        )}
+
+        {/* Modal Panduan Instalasi PWA Multi-Device */}
+        {showInstallModal && (
+          <div
+            className="no-print fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={() => setShowInstallModal(false)}
+          >
+            <div
+              className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-5 space-y-3.5 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <h4 className="font-bold text-sm flex items-center gap-2">
+                  <MonitorSmartphone className="w-4 h-4 text-teal-500" /> Pasang JadwalPro Multi-Device
+                </h4>
+                <button onClick={() => setShowInstallModal(false)}>
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                Aplikasi ini sudah memenuhi standar <b>PWA Multi-Device</b> dan dapat dipasang di layar utama semua perangkat:
+              </p>
+              <div className="space-y-2 text-xs">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                  <p className="font-bold text-teal-500 mb-0.5">Android (Chrome / Edge)</p>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                    Ketuk ikon menu browser (⋮) lalu pilih <b>Instal aplikasi</b> atau <b>Tambahkan ke layar utama</b>.
+                  </p>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                  <p className="font-bold text-sky-500 mb-0.5">iPhone & iPad (Safari iOS/iPadOS)</p>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                    Ketuk tombol <b>Bagikan (Share)</b> di bilah bawah/atas Safari, lalu pilih <b>Tambah ke Layar Utama (Add to Home Screen)</b>.
+                  </p>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                  <p className="font-bold text-indigo-500 mb-0.5">PC Windows, Laptop & Mac (Chrome / Edge)</p>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                    Klik ikon <b>Instal (+)</b> di ujung kanan bilah alamat browser atau menu <b>Simpan & Bagikan → Instal JadwalPro</b>.
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowInstallModal(false)}
+                className={`w-full py-2.5 rounded-xl text-xs font-bold text-white ${accent.btn}`}
+              >
+                Mengerti
+              </button>
             </div>
           </div>
         )}

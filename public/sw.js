@@ -1,18 +1,28 @@
-const CACHE_VERSION = 'jadwalpro-v2.2.0-20261231-2';
+const CACHE_VERSION = 'jadwalpro-v2.2.1-20261231-3';
+const PRECACHE_URLS = [
+  '/',
+  '/manifest.json?v=2.2.1',
+  '/favicon.svg',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+  '/icons/icon-maskable-512.png',
+];
 
-self.addEventListener('install', () => {
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_VERSION).then((cache) => cache.addAll(PRECACHE_URLS).catch(() => {}))
+  );
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key !== CACHE_VERSION)
-          .map((key) => caches.delete(key))
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(keys.filter((key) => key !== CACHE_VERSION).map((key) => caches.delete(key)))
       )
-    ).then(() => self.clients.claim())
+      .then(() => self.clients.claim())
   );
 });
 
@@ -23,7 +33,15 @@ self.addEventListener('fetch', (event) => {
 
   if (url.pathname === '/version.json' || event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request).catch(() => caches.match(event.request))
+      fetch(event.request)
+        .then((res) => {
+          if (res && res.status === 200 && event.request.mode === 'navigate') {
+            const copy = res.clone();
+            caches.open(CACHE_VERSION).then((cache) => cache.put('/', copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(event.request).then((r) => r || caches.match('/')))
     );
     return;
   }

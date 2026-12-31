@@ -76,6 +76,7 @@ export default function GuideSection({ appVersion, appBuild, accent, onNavigate 
         'Kalender 1 bulan interaktif tampil langsung di bawah kartu statistik Beranda; klik tanggal untuk melihat/menambah agenda (Admin) atau membaca detail (Publik).',
         'Agenda baru menyalakan badge merah berkedip pada Gelembung WA dan Lonceng Topbar.',
         'Pintasan: Ctrl + K (Pencarian Cepat), Alt + H (Hidup/Matikan Tooltip Hover Menu), dan sakelar Mode Gelap/Terang.',
+        'Klik tombol Instal App di header atau menu Lainnya untuk memasang JadwalPro sebagai aplikasi native di HP Android, iPhone/iPad, Tablet, Windows, maupun Mac.',
       ],
     },
   ];
