@@ -1669,17 +1669,37 @@ export default function App() {
     </div>
   );
 
-  const renderSignatureBlock = () => (
-    <div className="flex justify-end pt-6 text-xs text-slate-900">
-      <div className="text-center min-w-[220px]">
-        <p>Gondang, {todayIdDate}</p>
-        <p className="font-semibold">Kepala Sekolah,</p>
-        <div className="h-14" />
-        <p className="font-bold underline uppercase">{school.principal}</p>
-        <p>NIP. {school.nip}</p>
+  const renderSignatureBlock = () => {
+    const printedAt = new Date().toLocaleString('id-ID', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+    return (
+      <div className="pt-6 text-xs text-slate-900 space-y-5">
+        <div className="flex justify-end">
+          <div className="text-center min-w-[220px]">
+            <p>Gondang, {todayIdDate}</p>
+            <p className="font-semibold">Kepala Sekolah,</p>
+            <div className="h-14" />
+            <p className="font-bold underline uppercase">{school.principal}</p>
+            <p>NIP. {school.nip}</p>
+          </div>
+        </div>
+        <div className="border-t border-slate-300 pt-2 flex items-center justify-between gap-4 text-[9px] text-slate-600">
+          <span className="text-left font-semibold">
+            JadwalPro Anti-Bentrok by Ilyas Auliya Alqarany • Seri Versi v{APP_VERSION} • Build {BUILD_NUMBER}
+          </span>
+          <span className="text-right font-mono">
+            Waktu Unduh / Cetak: {printedAt}
+          </span>
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   // Command Palette Items
   const cmdActions = [
@@ -1748,7 +1768,7 @@ export default function App() {
                 <div className="min-w-0">
                   <h1 className="text-sm font-black leading-tight truncate">{school.name}</h1>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                    JadwalPro v{APP_VERSION} (Build ke-{BUILD_NUMBER}) • {schoolYear} ({semester})
+                    Seri Versi v{APP_VERSION} • Build {BUILD_NUMBER} • {schoolYear} ({semester})
                   </p>
                 </div>
               </div>
@@ -3984,7 +4004,7 @@ export default function App() {
         </main>
 
         {/* Notifikasi Versi Baru, Changelog & Footer Versi/Build ke-N */}
-        {!kioskMode && <VersionStatusAndModal accent={accent} />}
+        {!kioskMode && <VersionStatusAndModal accent={accent} showToast={showToast} />}
 
         {/* 11: Bottom Navigation Bar 5-Slot Multi-Device */}
         {!kioskMode && (
@@ -4076,7 +4096,7 @@ export default function App() {
                 <div>
                   <h4 className="font-black text-sm">Menu Lainnya & Utilitas</h4>
                   <p className="text-[11px] text-slate-500">
-                    JadwalPro v{APP_VERSION} • Build ke-{BUILD_NUMBER} ({APP_BUILD})
+                    Seri Versi v{APP_VERSION} • Build {BUILD_NUMBER} ({APP_BUILD})
                   </p>
                 </div>
                 <button

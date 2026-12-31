@@ -9,9 +9,10 @@ import {
 
 const SEEN_VERSION_KEY = 'jp_seen_version';
 
-export default function VersionStatusAndModal({ accent }) {
+export default function VersionStatusAndModal({ accent, showToast }) {
   const currentKey = `${APP_VERSION}|${BUILD_NUMBER}`;
   const [serverUpdate, setServerUpdate] = useState(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [showWhatsNew, setShowWhatsNew] = useState(() => {
     try {
       return localStorage.getItem(SEEN_VERSION_KEY) !== currentKey;
@@ -21,34 +22,46 @@ export default function VersionStatusAndModal({ accent }) {
   });
   const [showChangelogModal, setShowChangelogModal] = useState(false);
 
-  // Cek /version.json dari server secara berkala (anti-loop: hanya muncul jika buildNumber server > BUILD_NUMBER lokal)
-  useEffect(() => {
-    let active = true;
-    const checkServerVersion = async () => {
-      try {
-        const res = await fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store' });
-        if (!res.ok) return;
-        const data = await res.json();
-        if (!active || !data) return;
-        const srvBuildNum = Number(data.buildNumber || 0);
-        const isNewer =
-          srvBuildNum > BUILD_NUMBER ||
-          (srvBuildNum === 0 && data.version && data.version !== APP_VERSION && data.build !== APP_BUILD);
-        if (isNewer) {
-          setServerUpdate(data);
-        }
-      } catch {
-        // abaikan gangguan jaringan sementara
+  const checkServerVersion = async (manual = false) => {
+    if (manual) setCheckingUpdate(true);
+    try {
+      const res = await fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) {
+        if (manual && showToast) showToast('Gagal memeriksa pembaruan server.', 'error');
+        return;
       }
-    };
+      const data = await res.json();
+      if (!data) return;
+      const srvBuildNum = Number(data.buildNumber || 0);
+      const isNewer =
+        srvBuildNum > BUILD_NUMBER ||
+        (srvBuildNum === 0 && data.version && data.version !== APP_VERSION && data.build !== APP_BUILD);
+      if (isNewer) {
+        setServerUpdate(data);
+        if (manual && showToast) {
+          showToast(`Versi baru v${data.version} (Build ${data.buildNumber || '?'}) tersedia!`, 'info');
+        }
+      } else if (manual) {
+        if (showToast) {
+          showToast(`Aplikasi sudah versi terbaru (v${APP_VERSION} • Build ${BUILD_NUMBER}).`, 'success');
+        }
+        setShowChangelogModal(true);
+      }
+    } catch {
+      if (manual && showToast) showToast('Tidak dapat menjangkau server pembaruan.', 'error');
+    } finally {
+      if (manual) setCheckingUpdate(false);
+    }
+  };
 
-    checkServerVersion();
-    const timer = setInterval(checkServerVersion, 5 * 60 * 1000);
-    window.addEventListener('focus', checkServerVersion);
+  useEffect(() => {
+    checkServerVersion(false);
+    const timer = setInterval(() => checkServerVersion(false), 5 * 60 * 1000);
+    const onFocus = () => checkServerVersion(false);
+    window.addEventListener('focus', onFocus);
     return () => {
-      active = false;
       clearInterval(timer);
-      window.removeEventListener('focus', checkServerVersion);
+      window.removeEventListener('focus', onFocus);
     };
   }, []);
 
@@ -81,7 +94,7 @@ export default function VersionStatusAndModal({ accent }) {
 
   return (
     <>
-      {/* Notifikasi Versi Baru dari Server (jika ada build lebih baru di Vercel) */}
+      {/* Notifikasi Versi Baru dari Server */}
       {serverUpdate && (
         <div className="no-print fixed bottom-[calc(132px+env(safe-area-inset-bottom))] left-4 right-4 sm:left-auto sm:right-4 sm:max-w-sm z-40 rounded-2xl p-3.5 bg-slate-900 text-white border border-sky-500/50 shadow-2xl space-y-2">
           <div className="flex items-start justify-between gap-2">
@@ -89,7 +102,7 @@ export default function VersionStatusAndModal({ accent }) {
               <RefreshCw className="w-4 h-4 text-sky-400 animate-spin" />
               <div>
                 <p className="text-xs font-black">
-                  Versi Baru Tersedia: v{serverUpdate.version} (Build ke-{serverUpdate.buildNumber || '?'})
+                  Versi Baru Tersedia: v{serverUpdate.version} (Build {serverUpdate.buildNumber || '?'})
                 </p>
                 <p className="text-[11px] text-slate-300 mt-0.5 line-clamp-2">
                   {serverUpdate.notes}
@@ -117,7 +130,7 @@ export default function VersionStatusAndModal({ accent }) {
               <Sparkles className="w-4 h-4 text-teal-500 shrink-0" />
               <div>
                 <p className="text-xs font-black">
-                  Pembaruan Tersedia — Versi {APP_VERSION} (Build ke-{BUILD_NUMBER})
+                  Pembaruan Aplikasi — Versi {APP_VERSION} (Build {BUILD_NUMBER})
                 </p>
                 <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 leading-snug">
                   {latestEntry.summary}
@@ -152,21 +165,36 @@ export default function VersionStatusAndModal({ accent }) {
         </div>
       )}
 
-      {/* Footer Wajib di Bagian Bawah Halaman: Versi & Build ke-N */}
-      <footer className="no-print max-w-7xl mx-auto px-4 pt-2 pb-4">
-        <div className="rounded-2xl px-4 py-2.5 bg-white/80 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+      {/* Footer Bawah Halaman: Pill Seri Versi • Build • Cek Update + Attribution */}
+      <footer className="no-print max-w-7xl mx-auto px-4 pt-2 pb-5 flex flex-col items-center gap-2.5 text-center">
+        <button
+          type="button"
+          onClick={() => checkServerVersion(true)}
+          disabled={checkingUpdate}
+          data-tip-title="Cek Pembaruan & Riwayat Versi"
+          data-tip-cat="Versi Aplikasi"
+          data-tip-desc="Klik untuk mengecek pembaruan versi terbaru dari server dan melihat catatan perubahan (Changelog)."
+          className="font-editorial-mono inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[11px] font-semibold tracking-tight bg-slate-900/95 dark:bg-[#0d1f23] text-slate-100 border border-teal-500/35 hover:border-teal-400 shadow-sm transition cursor-pointer disabled:opacity-60"
+        >
           <span>
-            <b>JadwalPro Anti-Bentrok</b> • Versi <b>{APP_VERSION}</b> • <b>Build ke-{BUILD_NUMBER}</b> ({APP_BUILD})
+            {checkingUpdate
+              ? `Mengecek v${APP_VERSION} • Build ${BUILD_NUMBER}...`
+              : `Seri Versi v${APP_VERSION} • Build ${BUILD_NUMBER} • Cek Update`}
           </span>
+        </button>
+
+        <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+          <span>
+            <b className="text-slate-700 dark:text-slate-200">JadwalPro Anti-Bentrok</b> by{' '}
+            <b className="text-teal-600 dark:text-teal-400">Ilyas Auliya Alqarany</b>
+          </span>
+          <span>•</span>
           <button
             type="button"
             onClick={() => setShowChangelogModal(true)}
-            data-tip-title="Riwayat Perubahan Versi"
-            data-tip-cat="Changelog"
-            data-tip-desc="Lihat seluruh catatan perubahan aplikasi dari Build ke-1 hingga Build terbaru."
-            className="inline-flex items-center gap-1 font-bold text-teal-600 dark:text-teal-400 hover:underline"
+            className="inline-flex items-center gap-1 font-semibold hover:text-teal-500 transition"
           >
-            <History className="w-3.5 h-3.5" /> Catatan Perubahan ({CHANGELOG_HISTORY.length} rilis)
+            <History className="w-3 h-3" /> Riwayat ({CHANGELOG_HISTORY.length} rilis)
           </button>
         </div>
       </footer>
@@ -187,7 +215,7 @@ export default function VersionStatusAndModal({ accent }) {
                   <History className={`w-4 h-4 ${accent.text}`} /> Riwayat Versi & Catatan Build
                 </h4>
                 <p className="text-[11px] text-slate-500">
-                  Versi Aktif: <b>v{APP_VERSION}</b> • <b>Build ke-{BUILD_NUMBER}</b> ({APP_BUILD})
+                  Seri Versi <b>v{APP_VERSION}</b> • <b>Build {BUILD_NUMBER}</b> ({APP_BUILD})
                 </p>
               </div>
               <button onClick={() => setShowChangelogModal(false)}>
@@ -208,7 +236,7 @@ export default function VersionStatusAndModal({ accent }) {
                   <div className="flex items-center justify-between gap-2 mb-1">
                     <span className="font-black flex items-center gap-1.5">
                       <CheckCircle2 className={`w-3.5 h-3.5 ${idx === 0 ? 'text-teal-500' : 'text-slate-400'}`} />
-                      Versi {item.version} • Build ke-{item.buildNumber}
+                      Seri Versi v{item.version} • Build {item.buildNumber}
                     </span>
                     <span className="text-[10px] text-slate-500">
                       {item.date} ({item.build})

@@ -245,5 +245,6 @@ Setiap kali aplikasi selesai dibuat atau diperbarui:
 - **Notifikasi Perubahan Otomatis (Anti-Loop):**
   - Aplikasi memeriksa `/version.json?t=<timestamp>` (`cache: 'no-store'`) saat dibuka & berkala; bila `version` atau `buildNumber` di server lebih baru daripada `APP_VERSION`/`BUILD_NUMBER` lokal, tampilkan notifikasi **"Versi Baru Tersedia (vX.Y.Z • Build ke-N)"** beserta tombol **Muat Ulang**.
   - Saat pengguna pertama kali membuka versi baru (`localStorage.getItem('<app>_seen_version') !== currentKey`), tampilkan notifikasi/banner **"Pembaruan Aplikasi: Versi X.Y.Z (Build ke-N)"** berisi ringkasan perubahan terbaru dan simpan kunci versi di `localStorage` ketika ditutup agar tidak pernah muncul berulang kali (*anti-loop*).
-- **Footer Wajib di Bagian Bawah Halaman:** setiap aplikasi web wajib menampilkan catatan versi di bagian bawah konten utama (tepat di atas *Bottom Navigation Bar* dengan jarak aman `no-print`), misalnya:
-  `Nama Aplikasi • Versi X.Y.Z (Build ke-N • YYYYMMDD-N)` yang dapat diklik untuk membuka modal **Riwayat Versi & Catatan Pembaruan**.
+- **Footer Wajib di Bagian Bawah Halaman & Dokumen Cetak:**
+  - Di halaman utama (tepat di atas *Bottom Navigation Bar*, `no-print`): tampilkan pill monospaced **`Seri Versi vX.Y.Z • Build N • Cek Update`** (klik untuk cek `/version.json` langsung & buka Riwayat Versi) bersama footer **`<Nama Aplikasi> by Ilyas Auliya Alqarany`**.
+  - Pada seluruh **dokumen cetak / PDF**: sertakan footer bawah (rata kiri: **`<Nama Aplikasi> by Ilyas Auliya Alqarany • vX.Y.Z (Build N)`**, rata kanan: **`Dicetak / Diunduh: <Tanggal, Jam>`**).

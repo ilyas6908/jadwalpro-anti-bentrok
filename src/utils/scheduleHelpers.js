@@ -1,8 +1,15 @@
-export const APP_VERSION = '2.8.0';
-export const BUILD_NUMBER = 9;
-export const APP_BUILD = '20261231-9';
+export const APP_VERSION = '2.8.1';
+export const BUILD_NUMBER = 10;
+export const APP_BUILD = '20261231-10';
 
 export const CHANGELOG_HISTORY = [
+  {
+    version: '2.8.1',
+    buildNumber: 10,
+    build: '20261231-10',
+    date: '31 Des 2026',
+    summary: 'Pill Seri Versi • Build • Cek Update, footer JadwalPro Anti-Bentrok by Ilyas Auliya Alqarany, serta footer dokumen cetak rata kiri & waktu unduh/cetak rata kanan.',
+  },
   {
     version: '2.8.0',
     buildNumber: 9,
