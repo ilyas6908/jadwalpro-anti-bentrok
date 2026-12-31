@@ -13,7 +13,7 @@ function getDownloadStamp() {
 }
 
 function buildExcelFooterRow(colCount) {
-  const left = `JadwalPro Anti-Bentrok by Ilyas Auliya Alqarany • Seri Versi v${APP_VERSION} • Build ${BUILD_NUMBER}`;
+  const left = `JadwalPro Anti-Bentrok by Ilyas Auliya Alqarany @${new Date().getFullYear()} • Seri Versi v${APP_VERSION} • Build ${BUILD_NUMBER}`;
   const right = `Waktu Unduh: ${getDownloadStamp()}`;
   const row = new Array(Math.max(2, colCount)).fill('');
   row[0] = left;

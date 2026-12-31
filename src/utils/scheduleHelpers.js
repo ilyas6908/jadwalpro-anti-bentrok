@@ -1,8 +1,15 @@
-export const APP_VERSION = '2.9.0';
-export const BUILD_NUMBER = 11;
-export const APP_BUILD = '20261231-11';
+export const APP_VERSION = '2.9.1';
+export const BUILD_NUMBER = 12;
+export const APP_BUILD = '20261231-12';
 
 export const CHANGELOG_HISTORY = [
+  {
+    version: '2.9.1',
+    buildNumber: 12,
+    build: '20261231-12',
+    date: '31 Des 2026',
+    summary: 'Penambahan @tahun berjalan otomatis pada footer aplikasi, dokumen cetak, ekspor Excel (.xlsx), dan pesan WhatsApp, serta pembaruan standar PAKETAPLIKASI.MD.',
+  },
   {
     version: '2.9.0',
     buildNumber: 11,

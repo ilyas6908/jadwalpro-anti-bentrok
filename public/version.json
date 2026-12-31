@@ -1,7 +1,7 @@
 {
   "name": "JadwalPro Anti-Bentrok",
-  "version": "2.9.0",
-  "buildNumber": 11,
-  "build": "20261231-11",
-  "notes": "v2.9.0 (Build 11): Footer attribution + waktu unduh di Excel (.xlsx), Nomor SK di Kop Surat, Cetak Pintu Kelas (A4 Landscape + QR), & Bagikan Link/Panduan Instal ke Grup WA Guru."
+  "version": "2.9.1",
+  "buildNumber": 12,
+  "build": "20261231-12",
+  "notes": "v2.9.1 (Build 12): Penambahan @tahun berjalan otomatis pada footer aplikasi, dokumen cetak, Excel, pesan WA, & PAKETAPLIKASI.MD."
 }

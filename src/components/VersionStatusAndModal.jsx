@@ -90,6 +90,7 @@ export default function VersionStatusAndModal({ accent, showToast }) {
     window.location.reload();
   };
 
+  const currentYear = new Date().getFullYear();
   const latestEntry = CHANGELOG_HISTORY[0];
 
   return (
@@ -186,7 +187,7 @@ export default function VersionStatusAndModal({ accent, showToast }) {
         <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
           <span>
             <b className="text-slate-700 dark:text-slate-200">JadwalPro Anti-Bentrok</b> by{' '}
-            <b className="text-teal-600 dark:text-teal-400">Ilyas Auliya Alqarany</b>
+            <b className="text-teal-600 dark:text-teal-400">Ilyas Auliya Alqarany @{currentYear}</b>
           </span>
           <span>•</span>
           <button

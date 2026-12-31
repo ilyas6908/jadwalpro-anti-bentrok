@@ -894,7 +894,7 @@ export default function App() {
       `• *iPhone/iPad (Safari):* Ketuk *Bagikan* → *Tambah ke Layar Utama*`,
       `• *PC/Laptop:* Klik ikon *Instal (+)* di ujung kanan kolom alamat`,
       '',
-      `_JadwalPro Anti-Bentrok by Ilyas Auliya Alqarany (v${APP_VERSION} • Build ${BUILD_NUMBER})_`,
+      `_JadwalPro Anti-Bentrok by Ilyas Auliya Alqarany @${new Date().getFullYear()} (v${APP_VERSION} • Build ${BUILD_NUMBER})_`,
     ].join('\n');
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
     showToast('Membuka WhatsApp untuk berbagi ke grup guru...', 'success');
@@ -1717,7 +1717,7 @@ export default function App() {
         </div>
         <div className="border-t border-slate-300 pt-2 flex items-center justify-between gap-4 text-[9px] text-slate-600">
           <span className="text-left font-semibold">
-            JadwalPro Anti-Bentrok by Ilyas Auliya Alqarany • Seri Versi v{APP_VERSION} • Build {BUILD_NUMBER}
+            JadwalPro Anti-Bentrok by Ilyas Auliya Alqarany @{new Date().getFullYear()} • Seri Versi v{APP_VERSION} • Build {BUILD_NUMBER}
           </span>
           <span className="text-right font-mono">
             Waktu Unduh / Cetak: {printedAt}
