@@ -1,0 +1,275 @@
+export const APP_VERSION = '2.1.0';
+export const APP_BUILD = '20261231';
+
+export const INITIAL_SCHOOL = {
+  name: 'SMPN1 GONDANG',
+  npsn: '20502646',
+  principal: 'SUBAI, S.Pd.',
+  nip: '196812071997031003',
+  address: 'Jl. Raya Karangkuten, Kecamatan Gondang, Kabupaten Mojokerto 61372',
+  waNumber: '+628315882350',
+  logoKabupaten: '',
+  logoSekolah: '',
+};
+
+export const DEFAULT_CLASSES = [
+  ...['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map((c) => `VII-${c}`),
+  ...['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map((c) => `VIII-${c}`),
+  ...['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map((c) => `IX-${c}`),
+];
+
+export const DEFAULT_TEACHERS = [
+  {
+    id: 't1',
+    name: 'SUBAI, S.Pd.',
+    subject: 'Kepala Sekolah',
+    code: 'SUB',
+    wa: '+628315882350',
+    maxJp: 6,
+    assignedClasses: [],
+    unavailableDays: [],
+  },
+  {
+    id: 't2',
+    name: 'Budi Santoso, S.Pd.',
+    subject: 'Matematika',
+    code: 'MTK1',
+    wa: '',
+    maxJp: 24,
+    assignedClasses: ['VII-A', 'VII-B', 'VII-C', 'VII-D', 'VIII-A', 'VIII-B'],
+    unavailableDays: [],
+  },
+  {
+    id: 't3',
+    name: 'Siti Aminah, S.Pd.',
+    subject: 'Bahasa Indonesia',
+    code: 'BIN1',
+    wa: '',
+    maxJp: 24,
+    assignedClasses: ['VII-A', 'VII-B', 'VII-C', 'VIII-A', 'VIII-B', 'IX-A'],
+    unavailableDays: ['Jumat'],
+  },
+  {
+    id: 't4',
+    name: 'Raka Pratama, S.Kom.',
+    subject: 'Informatika',
+    code: 'INF1',
+    wa: '',
+    maxJp: 20,
+    assignedClasses: ['VII-A', 'VII-B', 'VIII-A', 'IX-A', 'IX-B'],
+    unavailableDays: [],
+  },
+];
+
+export const DAYS_ALL = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+export const PERIODS = [1, 2, 3, 4, 5, 6, 7, 8];
+export const DEFAULT_CUSTOM_SLOTS = ['Upacara', 'Pramuka', 'Kokurikuler'];
+
+export const ACCENTS = {
+  teal: {
+    name: 'Teal',
+    grad: 'from-teal-500 to-cyan-500',
+    btn: 'bg-teal-600 hover:bg-teal-700',
+    text: 'text-teal-500',
+    pill: 'bg-teal-500/20 text-teal-600 dark:text-teal-300 border-teal-500/40',
+  },
+  indigo: {
+    name: 'Indigo',
+    grad: 'from-indigo-500 to-purple-500',
+    btn: 'bg-indigo-600 hover:bg-indigo-700',
+    text: 'text-indigo-500',
+    pill: 'bg-indigo-500/20 text-indigo-600 dark:text-indigo-300 border-indigo-500/40',
+  },
+  emerald: {
+    name: 'Emerald',
+    grad: 'from-emerald-500 to-green-500',
+    btn: 'bg-emerald-600 hover:bg-emerald-700',
+    text: 'text-emerald-500',
+    pill: 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 border-emerald-500/40',
+  },
+  rose: {
+    name: 'Rose',
+    grad: 'from-rose-500 to-pink-500',
+    btn: 'bg-rose-600 hover:bg-rose-700',
+    text: 'text-rose-500',
+    pill: 'bg-rose-500/20 text-rose-600 dark:text-rose-300 border-rose-500/40',
+  },
+};
+
+export const TYPING_PHRASES = [
+  'Susun jadwal VII-A s/d IX-H tanpa bentrok dalam 1 klik.',
+  'Distribusi jadwal langsung ke WhatsApp masing-masing guru.',
+  'Lengkap dengan Deteksi Guru Kosong & Mode Kiosk TV Sekolah.',
+  'Preset Jam Normal, Jumat, & Ramadan otomatis terhitung presisi.',
+];
+
+export const PARTNER_LINKS = [
+  { name: 'Kemdikbudristek', url: 'https://www.kemdikbud.go.id' },
+  { name: 'Dapodik', url: 'https://dapo.kemdikbud.go.id' },
+  { name: 'SMPN 1 Gondang', url: 'https://www.google.com/search?q=SMP+Negeri+1+Gondang+Mojokerto' },
+  { name: 'Google Sites', url: 'https://sites.google.com' },
+  { name: 'GitHub', url: 'https://github.com' },
+  { name: 'Vercel', url: 'https://vercel.com' },
+  { name: 'arena.ai', url: 'https://arena.ai' },
+  { name: 'notebooklm.google.com', url: 'https://notebooklm.google.com' },
+  { name: 'ollama.com', url: 'https://ollama.com' },
+  { name: 'imagefree.net', url: 'https://imagefree.net' },
+  { name: 'jellykit.site', url: 'https://jellykit.site' },
+  { name: 'github.com/lllyasviel', url: 'https://github.com/lllyasviel' },
+  { name: 'huggingface.co/KingNish', url: 'https://huggingface.co/KingNish' },
+  { name: 'github.com/zhouxiaoka', url: 'https://github.com/zhouxiaoka' },
+  { name: 'claudeskills.info', url: 'https://claudeskills.info' },
+  { name: 'openvibes.si', url: 'https://openvibes.si' },
+];
+
+export const DEFAULT_TIME_CONFIG = {
+  startTime: '07:00',
+  jpDuration: 40,
+  break1After: 3,
+  break1Duration: 30,
+  break2After: 6,
+  break2Duration: 30,
+};
+
+export const TIME_PRESETS = {
+  normal: {
+    label: 'Normal (40 mnt)',
+    config: {
+      startTime: '07:00',
+      jpDuration: 40,
+      break1After: 3,
+      break1Duration: 30,
+      break2After: 6,
+      break2Duration: 30,
+    },
+  },
+  jumat: {
+    label: 'Jumat (30 mnt)',
+    config: {
+      startTime: '07:00',
+      jpDuration: 30,
+      break1After: 3,
+      break1Duration: 20,
+      break2After: 0,
+      break2Duration: 0,
+    },
+  },
+  ramadan: {
+    label: 'Ramadan (30 mnt)',
+    config: {
+      startTime: '07:30',
+      jpDuration: 30,
+      break1After: 3,
+      break1Duration: 20,
+      break2After: 6,
+      break2Duration: 20,
+    },
+  },
+};
+
+export function addMinutesToTime(timeStr, minsToAdd) {
+  const [hh, mm] = String(timeStr || '07:00').split(':').map(Number);
+  const total = (Number.isFinite(hh) ? hh : 7) * 60 + (Number.isFinite(mm) ? mm : 0) + minsToAdd;
+  const norm = ((total % 1440) + 1440) % 1440;
+  return `${String(Math.floor(norm / 60)).padStart(2, '0')}:${String(norm % 60).padStart(2, '0')}`;
+}
+
+export function buildScheduleTimes(cfg) {
+  const times = {};
+  const breaks = {};
+  let cursor = cfg.startTime || '07:00';
+  const jpDur = Math.max(15, Number(cfg.jpDuration) || 40);
+  const b1After = Number(cfg.break1After) || 0;
+  const b1Dur = Math.max(0, Number(cfg.break1Duration) || 0);
+  const b2After = Number(cfg.break2After) || 0;
+  const b2Dur = Math.max(0, Number(cfg.break2Duration) || 0);
+
+  PERIODS.forEach((p) => {
+    const end = addMinutesToTime(cursor, jpDur);
+    times[p] = `${cursor} - ${end}`;
+    cursor = end;
+    if (p === b1After && b1Dur > 0) {
+      const bEnd = addMinutesToTime(cursor, b1Dur);
+      breaks[p] = `Istirahat 1 (${cursor} - ${bEnd})`;
+      cursor = bEnd;
+    } else if (p === b2After && b2Dur > 0) {
+      const bEnd = addMinutesToTime(cursor, b2Dur);
+      breaks[p] = `Istirahat 2 (${cursor} - ${bEnd})`;
+      cursor = bEnd;
+    }
+  });
+  return { times, breaks };
+}
+
+export function getSlotCode(label = '') {
+  const clean = label.trim();
+  if (!clean) return 'KGT';
+  if (/^upacara/i.test(clean)) return 'UPC';
+  if (/^pramuka/i.test(clean)) return 'PRM';
+  if (/^kokurikuler/i.test(clean)) return 'KOK';
+  const words = clean.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    return words
+      .slice(0, 3)
+      .map((w) => w[0].toUpperCase())
+      .join('');
+  }
+  return clean.slice(0, 3).toUpperCase();
+}
+
+export function loadLS(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw !== null ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function getInitials(name = '') {
+  const parts = String(name || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!parts.length) return 'JP';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+/**
+ * Normalisasi ke digit WhatsApp internasional (628...) untuk tautan wa.me/
+ */
+export function normalizeWa(num = '') {
+  const clean = String(num).replace(/\D/g, '');
+  if (!clean) return '';
+  if (clean.startsWith('0')) return `62${clean.slice(1)}`;
+  if (clean.startsWith('62')) return clean;
+  if (clean.startsWith('8')) return `62${clean}`;
+  return `62${clean}`;
+}
+
+/**
+ * Format tampilan nomor telepon baku sesuai standar +628XXXXXX
+ */
+export function formatWaDisplay(num = '') {
+  const norm = normalizeWa(num);
+  return norm ? `+${norm}` : '';
+}
+
+/**
+ * Sanitasi URL eksternal (hanya izinkan https://, http://, atau jalur relatif aman)
+ */
+export function safeUrl(url = '') {
+  const raw = String(url || '').trim();
+  if (!raw) return '#';
+  if (raw.startsWith('/')) return raw;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.href;
+    }
+  } catch {
+    return '#';
+  }
+  return '#';
+}

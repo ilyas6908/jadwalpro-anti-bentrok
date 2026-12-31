@@ -1,0 +1,3158 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  Calendar,
+  Clock,
+  Users,
+  Settings,
+  Trash2,
+  Edit3,
+  Copy,
+  RotateCcw,
+  Lock,
+  Unlock,
+  Sun,
+  Moon,
+  MessageCircle,
+  Printer,
+  Wand2,
+  X,
+  CheckCircle2,
+  AlertTriangle,
+  Download,
+  Upload,
+  Home,
+  LayoutGrid,
+  Sparkles,
+  Share2,
+  Search,
+  Filter,
+  Command,
+  Undo2,
+  QrCode,
+  BarChart3,
+  Maximize2,
+  Minimize2,
+  Send,
+  History,
+  Flag,
+  Bell,
+  Menu,
+  BookOpen,
+  HelpCircle,
+  CheckCheck,
+  ExternalLink,
+} from 'lucide-react';
+import HoverTooltipEngine from './components/HoverTooltipEngine.jsx';
+import CalendarAgendaCard from './components/CalendarAgendaCard.jsx';
+import GuideSection from './components/GuideSection.jsx';
+import {
+  APP_VERSION,
+  APP_BUILD,
+  INITIAL_SCHOOL,
+  DEFAULT_CLASSES,
+  DEFAULT_TEACHERS,
+  DAYS_ALL,
+  PERIODS,
+  DEFAULT_CUSTOM_SLOTS,
+  ACCENTS,
+  TYPING_PHRASES,
+  PARTNER_LINKS,
+  DEFAULT_TIME_CONFIG,
+  TIME_PRESETS,
+  buildScheduleTimes,
+  getSlotCode,
+  loadLS,
+  getInitials,
+  normalizeWa,
+  formatWaDisplay,
+  safeUrl,
+} from './utils/scheduleHelpers.js';
+
+const INITIAL_GENERATED = buildScheduleTimes(DEFAULT_TIME_CONFIG);
+
+export default function App() {
+  const [darkMode, setDarkMode] = useState(() =>
+    loadLS(
+      'jp_dark',
+      typeof window !== 'undefined' && window.matchMedia
+        ? window.matchMedia('(prefers-color-scheme: dark)').matches
+        : true
+    )
+  );
+  const [accentKey, setAccentKey] = useState(() => loadLS('jp_accent', 'teal'));
+  const accent = ACCENTS[accentKey] || ACCENTS.teal;
+
+  const [hoverTipsEnabled, setHoverTipsEnabled] = useState(() => loadLS('jp_hover_tips', true));
+  const [showOnboarding, setShowOnboarding] = useState(() => !loadLS('jp_onboarded', false));
+  const [showCmdPalette, setShowCmdPalette] = useState(false);
+  const [cmdQuery, setCmdQuery] = useState('');
+  const [showDrawer, setShowDrawer] = useState(false);
+  const [showNotifPopover, setShowNotifPopover] = useState(false);
+
+  const [activeTab, setActiveTab] = useState('beranda');
+  const [school, setSchool] = useState(() => loadLS('jp_school', INITIAL_SCHOOL));
+  const [classes, setClasses] = useState(() => loadLS('jp_classes', DEFAULT_CLASSES));
+  const [teachers, setTeachers] = useState(() => loadLS('jp_teachers', DEFAULT_TEACHERS));
+
+  const [schoolYear, setSchoolYear] = useState(() => loadLS('jp_year', '2026/2027'));
+  const [semester, setSemester] = useState(() => loadLS('jp_semester', 'Ganjil'));
+  const [daysCount, setDaysCount] = useState(() => loadLS('jp_days_count', 6));
+  const [fridayMaxPeriod, setFridayMaxPeriod] = useState(() => loadLS('jp_friday_max', 6));
+  const [lockUpacara, setLockUpacara] = useState(() => loadLS('jp_lock_upacara', true));
+  const [lockPramuka, setLockPramuka] = useState(() => loadLS('jp_lock_pramuka', true));
+
+  const [timeConfig, setTimeConfig] = useState(() => loadLS('jp_time_config', DEFAULT_TIME_CONFIG));
+  const [periodTimes, setPeriodTimes] = useState(() =>
+    loadLS('jp_period_times', INITIAL_GENERATED.times)
+  );
+  const [breakAfter, setBreakAfter] = useState(() =>
+    loadLS('jp_break_after', INITIAL_GENERATED.breaks)
+  );
+
+  const [schedulesByPeriod, setSchedulesByPeriod] = useState(() =>
+    loadLS('jp_schedules_by_period', {})
+  );
+  const [scheduleHistory, setScheduleHistory] = useState([]);
+  const [kioskMode, setKioskMode] = useState(false);
+  const [customSlots, setCustomSlots] = useState(() =>
+    loadLS('jp_custom_slots', DEFAULT_CUSTOM_SLOTS)
+  );
+  const [newCustomSlotInput, setNewCustomSlotInput] = useState('');
+
+  const periodKey = `${schoolYear}|${semester}`;
+  const schedules = useMemo(
+    () => (Array.isArray(schedulesByPeriod[periodKey]) ? schedulesByPeriod[periodKey] : []),
+    [schedulesByPeriod, periodKey]
+  );
+
+  const setSchedules = (updater, saveHistory = true) => {
+    setSchedulesByPeriod((prev) => {
+      const current = Array.isArray(prev[periodKey]) ? prev[periodKey] : [];
+      const next = typeof updater === 'function' ? updater(current) : updater;
+      if (saveHistory) {
+        setScheduleHistory((h) => [current.map((x) => ({ ...x })), ...h].slice(0, 5));
+      }
+      return { ...prev, [periodKey]: next };
+    });
+  };
+
+  const activeDays = useMemo(() => DAYS_ALL.slice(0, daysCount), [daysCount]);
+
+  // UI & Filter States
+  const [viewMode, setViewMode] = useState('class');
+  const [selectedClass, setSelectedClass] = useState(classes[0] || 'VII-A');
+  const [selectedTeacherId, setSelectedTeacherId] = useState(teachers[0]?.id || '');
+  const [selectedMatrixDay, setSelectedMatrixDay] = useState('Senin');
+  const [searchTeacher, setSearchTeacher] = useState('');
+  const [filterUnderJp, setFilterUnderJp] = useState(false);
+  const [filterSubject, setFilterSubject] = useState('ALL');
+  const [newClassName, setNewClassName] = useState('');
+  const [draggedSlot, setDraggedSlot] = useState(null);
+  const [freeCheckDay, setFreeCheckDay] = useState('Senin');
+  const [freeCheckPeriod, setFreeCheckPeriod] = useState(1);
+
+  // Modal States
+  const [slotModal, setSlotModal] = useState(null);
+  const [showCopyPeriodModal, setShowCopyPeriodModal] = useState(false);
+  const [showBroadcastWaModal, setShowBroadcastWaModal] = useState(false);
+  const [sentWaIds, setSentWaIds] = useState([]);
+  const [showWaBubble, setShowWaBubble] = useState(false);
+  const [printAllMode, setPrintAllMode] = useState(false);
+
+  // Teacher Form
+  const [editingTeacherId, setEditingTeacherId] = useState(null);
+  const [teacherForm, setTeacherForm] = useState({
+    name: '',
+    subject: '',
+    code: '',
+    wa: '',
+    maxJp: 24,
+    assignedClasses: [],
+    unavailableDays: [],
+  });
+
+  // Calendar & Agenda
+  const [calDate, setCalDate] = useState(() => new Date());
+  const [selectedDateStr, setSelectedDateStr] = useState(() =>
+    new Date().toISOString().slice(0, 10)
+  );
+  const [agendas, setAgendas] = useState(() =>
+    loadLS('jp_agendas', [
+      {
+        id: 'a1',
+        date: new Date().toISOString().slice(0, 10),
+        title: 'Rapat Pembagian Tugas Mengajar',
+        note: 'Koordinasi penyusunan jadwal semester berjalan di ruang guru.',
+        category: 'Rapat',
+      },
+    ])
+  );
+  const [readAgendaIds, setReadAgendaIds] = useState(() => loadLS('jp_read_agendas', []));
+  const unreadAgendas = useMemo(
+    () => agendas.filter((a) => !readAgendaIds.includes(a.id)),
+    [agendas, readAgendaIds]
+  );
+
+  // Toast with Undo
+  const [toast, setToast] = useState(null);
+  const showToast = (msg, type = 'info', onUndo = null) => {
+    setToast({ msg, type, onUndo });
+  };
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), toast.onUndo ? 5000 : 3000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  // Sync HTML data-theme & dark class
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+    document.documentElement.setAttribute('data-theme', darkMode ? 'dark' : 'light');
+  }, [darkMode]);
+
+  // Shortcuts: Ctrl+K (Command Palette) & Alt+H (Toggle Smart Tooltip) & Escape
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setShowCmdPalette((v) => !v);
+      } else if (e.altKey && e.key.toLowerCase() === 'h') {
+        e.preventDefault();
+        setHoverTipsEnabled((prev) => {
+          const next = !prev;
+          showToast(
+            `Petunjuk Hover Menu: ${next ? 'Aktif' : 'Nonaktif'}`,
+            'info'
+          );
+          return next;
+        });
+      } else if (e.key === 'Escape') {
+        setShowCmdPalette(false);
+        setShowDrawer(false);
+        setShowNotifPopover(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // Typing Effect
+  const [phraseIdx, setPhraseIdx] = useState(0);
+  const [typedText, setTypedText] = useState('');
+  useEffect(() => {
+    const full = TYPING_PHRASES[phraseIdx];
+    let i = 0;
+    let nextTimer = null;
+    const interval = setInterval(() => {
+      i += 1;
+      setTypedText(full.slice(0, i));
+      if (i >= full.length) {
+        clearInterval(interval);
+        nextTimer = setTimeout(() => setPhraseIdx((p) => (p + 1) % TYPING_PHRASES.length), 1900);
+      }
+    }, 48);
+    return () => {
+      clearInterval(interval);
+      if (nextTimer) clearTimeout(nextTimer);
+    };
+  }, [phraseIdx]);
+
+  // Persist to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem('jp_dark', JSON.stringify(darkMode));
+      localStorage.setItem('jp_accent', JSON.stringify(accentKey));
+      localStorage.setItem('jp_hover_tips', JSON.stringify(hoverTipsEnabled));
+      localStorage.setItem('jp_school', JSON.stringify(school));
+      localStorage.setItem('jp_classes', JSON.stringify(classes));
+      localStorage.setItem('jp_teachers', JSON.stringify(teachers));
+      localStorage.setItem('jp_year', JSON.stringify(schoolYear));
+      localStorage.setItem('jp_semester', JSON.stringify(semester));
+      localStorage.setItem('jp_days_count', JSON.stringify(daysCount));
+      localStorage.setItem('jp_friday_max', JSON.stringify(fridayMaxPeriod));
+      localStorage.setItem('jp_lock_upacara', JSON.stringify(lockUpacara));
+      localStorage.setItem('jp_lock_pramuka', JSON.stringify(lockPramuka));
+      localStorage.setItem('jp_time_config', JSON.stringify(timeConfig));
+      localStorage.setItem('jp_period_times', JSON.stringify(periodTimes));
+      localStorage.setItem('jp_break_after', JSON.stringify(breakAfter));
+      localStorage.setItem('jp_schedules_by_period', JSON.stringify(schedulesByPeriod));
+      localStorage.setItem('jp_agendas', JSON.stringify(agendas));
+      localStorage.setItem('jp_read_agendas', JSON.stringify(readAgendaIds));
+      localStorage.setItem('jp_custom_slots', JSON.stringify(customSlots));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [
+    darkMode,
+    accentKey,
+    hoverTipsEnabled,
+    school,
+    classes,
+    teachers,
+    schoolYear,
+    semester,
+    daysCount,
+    fridayMaxPeriod,
+    lockUpacara,
+    lockPramuka,
+    timeConfig,
+    periodTimes,
+    breakAfter,
+    schedulesByPeriod,
+    agendas,
+    readAgendaIds,
+    customSlots,
+  ]);
+
+  // Derived stats
+  const teacherJpMap = useMemo(() => {
+    const map = {};
+    schedules.forEach((s) => {
+      if (s.teacherId && !s.isFixedEvent) map[s.teacherId] = (map[s.teacherId] || 0) + 1;
+    });
+    return map;
+  }, [schedules]);
+
+  const conflictCount = useMemo(() => {
+    const seen = new Set();
+    let count = 0;
+    schedules.forEach((s) => {
+      if (!s.teacherId || s.isFixedEvent) return;
+      const k = `${s.day}|${s.period}|${s.teacherId}`;
+      if (seen.has(k)) count += 1;
+      else seen.add(k);
+    });
+    return count;
+  }, [schedules]);
+
+  const totalSlots =
+    classes.length *
+    activeDays.reduce((acc, d) => acc + (d === 'Jumat' ? fridayMaxPeriod : PERIODS.length), 0);
+  const filledSlots = schedules.length;
+  const completionPct =
+    totalSlots > 0 ? Math.min(100, Math.round((filledSlots / totalSlots) * 100)) : 0;
+
+  const freeTeachers = useMemo(() => {
+    const busyIds = new Set(
+      schedules
+        .filter((s) => s.day === freeCheckDay && s.period === freeCheckPeriod && s.teacherId)
+        .map((s) => s.teacherId)
+    );
+    return teachers.filter(
+      (t) =>
+        !busyIds.has(t.id) &&
+        !(Array.isArray(t.unavailableDays) && t.unavailableDays.includes(freeCheckDay))
+    );
+  }, [schedules, teachers, freeCheckDay, freeCheckPeriod]);
+
+  const uniqueSubjects = useMemo(() => {
+    const s = new Set(teachers.map((t) => t.subject).filter(Boolean));
+    return ['ALL', ...Array.from(s).sort()];
+  }, [teachers]);
+
+  const filteredTeachers = teachers.filter((t) => {
+    const q = searchTeacher.toLowerCase();
+    const match =
+      t.name.toLowerCase().includes(q) ||
+      t.subject.toLowerCase().includes(q) ||
+      t.code.toLowerCase().includes(q);
+    if (!match) return false;
+    if (filterSubject !== 'ALL' && t.subject !== filterSubject) return false;
+    if (filterUnderJp) {
+      return (teacherJpMap[t.id] || 0) < (Number(t.maxJp) || 24);
+    }
+    return true;
+  });
+
+  const todayIdDate = useMemo(
+    () =>
+      new Date().toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      }),
+    []
+  );
+
+  // Handlers
+  const handleAddCustomSlot = (e) => {
+    if (e) e.preventDefault();
+    const clean = newCustomSlotInput.trim();
+    if (!clean) return showToast('Masukkan nama slot kegiatan baru.', 'error');
+    if (customSlots.some((s) => s.toLowerCase() === clean.toLowerCase())) {
+      return showToast(`Slot "${clean}" sudah ada.`, 'error');
+    }
+    setCustomSlots((prev) => [...prev, clean]);
+    setNewCustomSlotInput('');
+    showToast(`Slot "${clean}" ditambahkan.`, 'success');
+  };
+
+  const handleDeleteCustomSlot = (slotName) => {
+    setCustomSlots((prev) => prev.filter((s) => s !== slotName));
+    showToast(`Slot "${slotName}" dihapus.`, 'info');
+  };
+
+  const handleRecalcPeriodTimes = () => {
+    const { times, breaks } = buildScheduleTimes(timeConfig);
+    setPeriodTimes(times);
+    setBreakAfter(breaks);
+    showToast('Jam pelajaran & waktu istirahat dihitung ulang!', 'success');
+  };
+
+  const handleApplyPreset = (presetKey) => {
+    const preset = TIME_PRESETS[presetKey];
+    if (!preset) return;
+    setTimeConfig(preset.config);
+    const { times, breaks } = buildScheduleTimes(preset.config);
+    setPeriodTimes(times);
+    setBreakAfter(breaks);
+    showToast(`Preset "${preset.label}" diterapkan.`, 'success');
+  };
+
+  const handleUndoSchedule = () => {
+    if (scheduleHistory.length === 0) {
+      return showToast('Belum ada riwayat perubahan jadwal.', 'info');
+    }
+    const [latest, ...rest] = scheduleHistory;
+    setScheduleHistory(rest);
+    setSchedules(latest, false);
+    showToast('Kembali ke draf jadwal sebelumnya.', 'success');
+  };
+
+  const handleLogoUpload = (field, e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      return showToast('File harus berupa gambar (PNG/JPG/WEBP/SVG).', 'error');
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      return showToast('Ukuran logo maksimal 2 MB.', 'error');
+    }
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      setSchool((s) => ({ ...s, [field]: String(ev.target.result || '') }));
+      showToast(
+        field === 'logoKabupaten' ? 'Logo Kabupaten diperbarui.' : 'Logo Sekolah diperbarui.',
+        'success'
+      );
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleSendTeacherWA = (teacher) => {
+    if (!teacher) return;
+    const targetWa = normalizeWa(teacher.wa);
+    const lines = [
+      `*JADWAL MENGAJAR ${school.name.toUpperCase()}*`,
+      `Nama: *${teacher.name}*`,
+      `Mapel: ${teacher.subject} (${teacher.code})`,
+      `Periode: ${schoolYear} - ${semester}`,
+      '',
+    ];
+    let totalJp = 0;
+    activeDays.forEach((d) => {
+      const daySlots = schedules
+        .filter((s) => s.day === d && s.teacherId === teacher.id)
+        .sort((a, b) => a.period - b.period);
+      if (daySlots.length > 0) {
+        lines.push(`*${d}*`);
+        daySlots.forEach((sl) => {
+          totalJp += 1;
+          lines.push(`• Jam ${sl.period} (${periodTimes[sl.period] || ''}): Kelas *${sl.className}*`);
+        });
+        lines.push('');
+      }
+    });
+    lines.push(totalJp === 0 ? '_Belum ada jam mengajar terjadwal._' : `*Total: ${totalJp} JP / Minggu*`);
+    const text = encodeURIComponent(lines.join('\n'));
+    const url = targetWa ? `https://wa.me/${targetWa}?text=${text}` : `https://wa.me/?text=${text}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+    setSentWaIds((prev) => (prev.includes(teacher.id) ? prev : [...prev, teacher.id]));
+    showToast(
+      targetWa ? `Membuka WhatsApp untuk ${teacher.name}...` : 'No. WA belum diisi, pilih kontak manual.',
+      'success'
+    );
+  };
+
+  const handleShareAgendasWA = () => {
+    const list = agendas.slice(0, 5);
+    const lines = [
+      `*INFO AGENDA & PENGUMUMAN ${school.name.toUpperCase()}*`,
+      `Periode: ${schoolYear} (${semester})`,
+      '',
+      ...(list.length
+        ? list.map((a) => `• [${a.category || 'Agenda'}] ${a.date} — *${a.title}*${a.note ? ` (${a.note})` : ''}`)
+        : ['Belum ada agenda aktif.']),
+    ];
+    const url = `https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleDropSlot = (targetDay, targetPeriod, targetClass) => {
+    if (!draggedSlot) return;
+    if (targetDay === 'Jumat' && targetPeriod > fridayMaxPeriod) {
+      setDraggedSlot(null);
+      return showToast(`Hari Jumat dibatasi sampai Jam ${fridayMaxPeriod}.`, 'error');
+    }
+    const { day: srcDay, period: srcPeriod, className: srcClass } = draggedSlot;
+    if (srcDay === targetDay && srcPeriod === targetPeriod && srcClass === targetClass) {
+      setDraggedSlot(null);
+      return;
+    }
+    setSchedules((prev) => {
+      const srcItem = prev.find((s) => s.day === srcDay && s.period === srcPeriod && s.className === srcClass);
+      const tgtItem = prev.find((s) => s.day === targetDay && s.period === targetPeriod && s.className === targetClass);
+      const rest = prev.filter(
+        (s) =>
+          !(s.day === srcDay && s.period === srcPeriod && s.className === srcClass) &&
+          !(s.day === targetDay && s.period === targetPeriod && s.className === targetClass)
+      );
+      if (srcItem) rest.push({ ...srcItem, day: targetDay, period: targetPeriod, className: targetClass });
+      if (tgtItem) rest.push({ ...tgtItem, day: srcDay, period: srcPeriod, className: srcClass });
+      return rest;
+    });
+    setDraggedSlot(null);
+    showToast('Posisi jadwal berhasil ditukar!', 'success');
+  };
+
+  // Class CRUD
+  const handleAddClass = () => {
+    const clean = newClassName.trim().toUpperCase();
+    if (!clean) return showToast('Masukkan nama kelas (contoh: VII-I).', 'error');
+    if (classes.includes(clean)) return showToast(`Kelas ${clean} sudah ada.`, 'error');
+    setClasses((prev) => [...prev, clean]);
+    setNewClassName('');
+    showToast(`Kelas ${clean} ditambahkan.`, 'success');
+  };
+
+  const handleDeleteClass = (cls) => {
+    if (classes.length <= 1) return showToast('Minimal harus ada 1 kelas.', 'error');
+    setClasses((prev) => prev.filter((c) => c !== cls));
+    setTeachers((prev) =>
+      prev.map((t) => ({ ...t, assignedClasses: (t.assignedClasses || []).filter((c) => c !== cls) }))
+    );
+    setSchedules((prev) => prev.filter((s) => s.className !== cls));
+    if (selectedClass === cls) setSelectedClass(classes.find((c) => c !== cls) || '');
+    showToast(`Kelas ${cls} dihapus.`, 'info');
+  };
+
+  // Teacher CRUD
+  const handleSaveTeacher = (e) => {
+    e.preventDefault();
+    if (!teacherForm.name.trim()) return showToast('Nama guru wajib diisi.', 'error');
+    const formattedWa = teacherForm.wa.trim() ? formatWaDisplay(teacherForm.wa) : '';
+    const payload = {
+      id: editingTeacherId || `t_${Date.now()}`,
+      name: teacherForm.name.trim(),
+      subject: teacherForm.subject.trim() || 'Umum',
+      code: (teacherForm.code.trim() || getInitials(teacherForm.name)).toUpperCase(),
+      wa: formattedWa,
+      maxJp: Math.max(1, Number(teacherForm.maxJp) || 24),
+      assignedClasses: Array.isArray(teacherForm.assignedClasses) ? teacherForm.assignedClasses : [],
+      unavailableDays: Array.isArray(teacherForm.unavailableDays) ? teacherForm.unavailableDays : [],
+    };
+    if (editingTeacherId) {
+      setTeachers((prev) => prev.map((t) => (t.id === editingTeacherId ? payload : t)));
+      showToast('Data guru diperbarui.', 'success');
+    } else {
+      setTeachers((prev) => [...prev, payload]);
+      showToast('Guru baru ditambahkan.', 'success');
+    }
+    setEditingTeacherId(null);
+    setTeacherForm({ name: '', subject: '', code: '', wa: '', maxJp: 24, assignedClasses: [], unavailableDays: [] });
+  };
+
+  const handleEditTeacher = (t) => {
+    setEditingTeacherId(t.id);
+    setTeacherForm({
+      name: t.name || '',
+      subject: t.subject || '',
+      code: t.code || '',
+      wa: t.wa || '',
+      maxJp: Number(t.maxJp) || 24,
+      assignedClasses: Array.isArray(t.assignedClasses) ? t.assignedClasses : [],
+      unavailableDays: Array.isArray(t.unavailableDays) ? t.unavailableDays : [],
+    });
+  };
+
+  const handleDeleteTeacher = (id) => {
+    const prevTeachers = teachers;
+    const prevSchedules = schedules;
+    setTeachers((prev) => prev.filter((t) => t.id !== id));
+    setSchedules((prev) => prev.filter((s) => s.teacherId !== id));
+    showToast('Data guru dihapus.', 'info', () => {
+      setTeachers(prevTeachers);
+      setSchedules(prevSchedules);
+      setToast(null);
+    });
+  };
+
+  const toggleFormClass = (cls) => {
+    setTeacherForm((prev) => ({
+      ...prev,
+      assignedClasses: prev.assignedClasses.includes(cls)
+        ? prev.assignedClasses.filter((c) => c !== cls)
+        : [...prev.assignedClasses, cls],
+    }));
+  };
+
+  const toggleUnavailableDay = (day) => {
+    setTeacherForm((prev) => ({
+      ...prev,
+      unavailableDays: prev.unavailableDays.includes(day)
+        ? prev.unavailableDays.filter((d) => d !== day)
+        : [...prev.unavailableDays, day],
+    }));
+  };
+
+  // CSV Helpers
+  const handleDownloadCsvTemplate = () => {
+    const csv = 'Nama,Mapel,Kode,WA,TargetJP,Kelas\nContoh Guru S.Pd.,IPA,IPA1,+6281234567890,24,VII-A|VII-B\n';
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'template-guru-jadwalpro.csv';
+    a.click();
+    showToast('Template CSV diunduh.', 'success');
+  };
+
+  const handleImportCsv = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const lines = String(ev.target.result || '')
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter(Boolean);
+        if (lines.length < 2) return showToast('CSV kosong atau tidak memiliki baris data.', 'error');
+        const imported = [];
+        lines.slice(1).forEach((line, idx) => {
+          const [name, subject, code, wa, maxJp, clsStr] = line.split(',').map((s) => (s || '').trim());
+          if (!name) return;
+          imported.push({
+            id: `t_csv_${Date.now()}_${idx}`,
+            name,
+            subject: subject || 'Umum',
+            code: (code || getInitials(name)).toUpperCase(),
+            wa: wa ? formatWaDisplay(wa) : '',
+            maxJp: Math.max(1, Number(maxJp) || 24),
+            assignedClasses: clsStr ? clsStr.split('|').map((c) => c.trim()).filter(Boolean) : [],
+            unavailableDays: [],
+          });
+        });
+        if (imported.length === 0) return showToast('Tidak ada data valid ditemukan.', 'error');
+        setTeachers((prev) => [...prev, ...imported]);
+        showToast(`${imported.length} guru berhasil diimpor!`, 'success');
+      } catch {
+        showToast('Gagal membaca file CSV.', 'error');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const handleExportRekapJpCsv = () => {
+    const header = 'Nama,Mapel,Kode,No WA,Target JP,JP Terjadwal,Selisih\n';
+    const rows = teachers
+      .map((t) => {
+        const actual = teacherJpMap[t.id] || 0;
+        const target = Number(t.maxJp) || 24;
+        return `"${t.name}","${t.subject}","${t.code}","${formatWaDisplay(t.wa)}",${target},${actual},${actual - target}`;
+      })
+      .join('\n');
+    const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `rekap-jp-${schoolYear.replace('/', '-')}-${semester}.csv`;
+    a.click();
+    showToast('Rekap JP (CSV) berhasil diunduh!', 'success');
+  };
+
+  // Generate Schedule
+  const handleGenerateSchedule = () => {
+    const locked = schedules.filter((s) => s.locked);
+    const next = [...locked];
+    const usedTeacher = new Set(
+      locked.filter((s) => s.teacherId).map((s) => `${s.day}|${s.period}|${s.teacherId}`)
+    );
+    const usedClass = new Set(locked.map((s) => `${s.day}|${s.period}|${s.className}`));
+    const countJp = {};
+    locked.forEach((s) => {
+      if (s.teacherId && !s.isFixedEvent) countJp[s.teacherId] = (countJp[s.teacherId] || 0) + 1;
+    });
+
+    if (lockUpacara && activeDays.includes('Senin')) {
+      classes.forEach((cls) => {
+        const cKey = `Senin|1|${cls}`;
+        if (!usedClass.has(cKey)) {
+          next.push({
+            day: 'Senin',
+            period: 1,
+            className: cls,
+            teacherId: '',
+            locked: true,
+            isFixedEvent: true,
+            eventLabel: 'Upacara Bendera',
+            eventCode: 'UPC',
+          });
+          usedClass.add(cKey);
+        }
+      });
+    }
+
+    if (lockPramuka && activeDays.includes('Sabtu')) {
+      const lastPeriod = PERIODS[PERIODS.length - 1];
+      classes.forEach((cls) => {
+        const cKey = `Sabtu|${lastPeriod}|${cls}`;
+        if (!usedClass.has(cKey)) {
+          next.push({
+            day: 'Sabtu',
+            period: lastPeriod,
+            className: cls,
+            teacherId: '',
+            locked: true,
+            isFixedEvent: true,
+            eventLabel: 'Pramuka / Ekskul',
+            eventCode: 'PRM',
+          });
+          usedClass.add(cKey);
+        }
+      });
+    }
+
+    const eligible = teachers.filter((t) => (t.assignedClasses || []).length > 0);
+    if (eligible.length === 0) {
+      setSchedules(next);
+      return showToast('Slot tetap dikunci. Tambahkan kelas diampu pada guru untuk mengisi mapel.', 'info');
+    }
+
+    activeDays.forEach((day) => {
+      PERIODS.forEach((period) => {
+        if (day === 'Jumat' && period > fridayMaxPeriod) return;
+        classes.forEach((cls) => {
+          const cKey = `${day}|${period}|${cls}`;
+          if (usedClass.has(cKey)) return;
+
+          const candidates = eligible
+            .filter((t) => {
+              if (!t.assignedClasses.includes(cls)) return false;
+              if ((t.unavailableDays || []).includes(day)) return false;
+              if (usedTeacher.has(`${day}|${period}|${t.id}`)) return false;
+              if ((countJp[t.id] || 0) >= (Number(t.maxJp) || 24)) return false;
+              return true;
+            })
+            .sort((a, b) => (countJp[a.id] || 0) - (countJp[b.id] || 0));
+
+          if (candidates.length > 0) {
+            const pick = candidates[0];
+            next.push({ day, period, className: cls, teacherId: pick.id, locked: false });
+            usedClass.add(cKey);
+            usedTeacher.add(`${day}|${period}|${pick.id}`);
+            countJp[pick.id] = (countJp[pick.id] || 0) + 1;
+          }
+        });
+      });
+    });
+
+    setSchedules(next);
+    showToast(`Jadwal ${schoolYear} (${semester}) berhasil dibuat!`, 'success');
+  };
+
+  const handleToggleLockSlot = (day, period, className) => {
+    setSchedules((prev) =>
+      prev.map((s) =>
+        s.day === day && s.period === period && s.className === className
+          ? { ...s, locked: !s.locked }
+          : s
+      )
+    );
+  };
+
+  const handleSaveManualSlot = (teacherId, customEvent = null) => {
+    if (!slotModal) return;
+    const { day, period, className } = slotModal;
+    if (!teacherId && !customEvent) {
+      setSchedules((prev) =>
+        prev.filter((s) => !(s.day === day && s.period === period && s.className === className))
+      );
+      setSlotModal(null);
+      return showToast('Slot dikosongkan.', 'info');
+    }
+    if (customEvent) {
+      setSchedules((prev) => {
+        const filtered = prev.filter(
+          (s) => !(s.day === day && s.period === period && s.className === className)
+        );
+        return [
+          ...filtered,
+          {
+            day,
+            period,
+            className,
+            teacherId: '',
+            locked: true,
+            isFixedEvent: true,
+            eventLabel: customEvent.label,
+            eventCode: customEvent.code,
+          },
+        ];
+      });
+      setSlotModal(null);
+      return showToast(`Slot dikunci sebagai ${customEvent.label}.`, 'success');
+    }
+    const conflict = schedules.find(
+      (s) =>
+        s.day === day &&
+        s.period === period &&
+        s.teacherId === teacherId &&
+        s.className !== className &&
+        !s.isFixedEvent
+    );
+    if (conflict) {
+      showToast(`Peringatan: Guru bentrok di kelas ${conflict.className}!`, 'error');
+    }
+    setSchedules((prev) => {
+      const filtered = prev.filter(
+        (s) => !(s.day === day && s.period === period && s.className === className)
+      );
+      return [...filtered, { day, period, className, teacherId, locked: false }];
+    });
+    setSlotModal(null);
+    showToast('Slot jadwal disimpan.', 'success');
+  };
+
+  const handleCopyFromPeriod = (sourceKey) => {
+    const src = schedulesByPeriod[sourceKey];
+    if (!Array.isArray(src) || src.length === 0) {
+      return showToast('Periode sumber kosong.', 'error');
+    }
+    setSchedules(src.map((s) => ({ ...s })));
+    setShowCopyPeriodModal(false);
+    showToast(`Menyalin ${src.length} slot dari ${sourceKey.replace('|', ' - ')}.`, 'success');
+  };
+
+  const handleResetSchedules = () => {
+    const prevSchedules = schedules;
+    setSchedules([]);
+    showToast(`Jadwal ${schoolYear} (${semester}) direset.`, 'info', () => {
+      setSchedules(prevSchedules, false);
+      setToast(null);
+    });
+  };
+
+  const handleCopyWA = async () => {
+    try {
+      const lines = [
+        `*JADWAL ${school.name.toUpperCase()}*`,
+        `Periode: ${schoolYear} - ${semester}`,
+        viewMode === 'class' ? `Kelas: ${selectedClass}` : `Hari: ${selectedMatrixDay}`,
+        '',
+      ];
+      activeDays.forEach((d) => {
+        lines.push(`*${d}*`);
+        PERIODS.forEach((p) => {
+          const sl = schedules.find(
+            (s) =>
+              s.day === d &&
+              s.period === p &&
+              (viewMode === 'class' ? s.className === selectedClass : s.teacherId === selectedTeacherId)
+          );
+          if (sl?.isFixedEvent) {
+            lines.push(`Jam ${p} (${periodTimes[p] || ''}): ${sl.eventLabel}`);
+          } else {
+            const tc = sl ? teachers.find((t) => t.id === sl.teacherId) : null;
+            lines.push(`Jam ${p} (${periodTimes[p] || ''}): ${tc ? `${tc.subject} (${tc.code})` : '-'}`);
+          }
+        });
+        lines.push('');
+      });
+      await navigator.clipboard.writeText(lines.join('\n'));
+      showToast('Jadwal disalin ke clipboard!', 'success');
+    } catch {
+      showToast('Gagal menyalin jadwal.', 'error');
+    }
+  };
+
+  // Agenda CRUD
+  const handleAddAgenda = ({ date, title, note, category }) => {
+    const id = `ag_${Date.now()}`;
+    setAgendas((prev) => [{ id, date, title, note: note || '', category: category || 'Agenda' }, ...prev]);
+    showToast(`${category || 'Agenda'} ditambahkan pada ${date}.`, 'success');
+  };
+
+  const handleDeleteAgenda = (id) => {
+    const prevAgendas = agendas;
+    setAgendas((prev) => prev.filter((x) => x.id !== id));
+    showToast('Agenda dihapus.', 'info', () => {
+      setAgendas(prevAgendas);
+      setToast(null);
+    });
+  };
+
+  const handleMarkAllAgendasRead = () => {
+    setReadAgendaIds(agendas.map((a) => a.id));
+    showToast('Semua agenda & pengumuman ditandai sudah dibaca.', 'success');
+  };
+
+  // Backup JSON
+  const handleExportJSON = () => {
+    const data = JSON.stringify(
+      { school, classes, teachers, schedulesByPeriod, agendas, timeConfig, periodTimes, breakAfter, customSlots },
+      null,
+      2
+    );
+    const blob = new Blob([data], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `backup-jadwalpro-${schoolYear.replace('/', '-')}.json`;
+    a.click();
+    showToast('Backup JSON diunduh.', 'success');
+  };
+
+  const handleImportJSON = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const parsed = JSON.parse(ev.target.result);
+        if (parsed.school) setSchool(parsed.school);
+        if (Array.isArray(parsed.classes)) setClasses(parsed.classes);
+        if (Array.isArray(parsed.teachers)) setTeachers(parsed.teachers);
+        if (parsed.schedulesByPeriod) setSchedulesByPeriod(parsed.schedulesByPeriod);
+        if (Array.isArray(parsed.agendas)) setAgendas(parsed.agendas);
+        if (parsed.timeConfig) setTimeConfig(parsed.timeConfig);
+        if (parsed.periodTimes) setPeriodTimes(parsed.periodTimes);
+        if (parsed.breakAfter) setBreakAfter(parsed.breakAfter);
+        if (Array.isArray(parsed.customSlots)) setCustomSlots(parsed.customSlots);
+        showToast('Backup berhasil dipulihkan!', 'success');
+      } catch {
+        showToast('File JSON tidak valid.', 'error');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  // Kop Dokumen Resmi & Tanda Tangan Kepala Sekolah
+  const renderLetterhead = (subtitle) => (
+    <div className="flex items-center justify-between gap-3 border-b-[3px] border-double border-slate-900 pb-3 mb-4 text-slate-900">
+      <div className="w-16 h-16 shrink-0 flex items-center justify-center">
+        {school.logoKabupaten ? (
+          <img src={school.logoKabupaten} alt="Logo Kabupaten" className="w-16 h-16 object-contain" />
+        ) : (
+          <div className="w-14 h-14 rounded-lg border border-dashed border-slate-400 flex items-center justify-center text-[9px] text-center text-slate-400 p-1">
+            Logo Kab.
+          </div>
+        )}
+      </div>
+      <div className="flex-1 text-center leading-tight">
+        <p className="text-[11px] font-bold uppercase tracking-wider">
+          Pemerintah Kabupaten Mojokerto • Dinas Pendidikan
+        </p>
+        <h2 className="text-lg font-black uppercase tracking-wide mt-0.5">{school.name}</h2>
+        <p className="text-[11px] mt-0.5">{school.address}</p>
+        <p className="text-[10px] font-semibold mt-0.5">
+          NPSN: {school.npsn} • Tahun Pelajaran: {schoolYear} • Semester: {semester}
+        </p>
+        {subtitle && <p className="text-xs font-bold uppercase mt-1">{subtitle}</p>}
+      </div>
+      <div className="w-16 h-16 shrink-0 flex items-center justify-center">
+        {school.logoSekolah ? (
+          <img src={school.logoSekolah} alt="Logo Sekolah" className="w-16 h-16 object-contain" />
+        ) : (
+          <div className="w-14 h-14 rounded-lg border border-dashed border-slate-400 flex items-center justify-center text-[9px] text-center text-slate-400 p-1">
+            Logo Sekolah
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  const renderSignatureBlock = () => (
+    <div className="flex justify-end pt-6 text-xs text-slate-900">
+      <div className="text-center min-w-[220px]">
+        <p>Gondang, {todayIdDate}</p>
+        <p className="font-semibold">Kepala Sekolah,</p>
+        <div className="h-14" />
+        <p className="font-bold underline uppercase">{school.principal}</p>
+        <p>NIP. {school.nip}</p>
+      </div>
+    </div>
+  );
+
+  // Command Palette Items
+  const cmdActions = [
+    { label: 'Buka Beranda', group: 'Navigasi', action: () => setActiveTab('beranda') },
+    { label: 'Buka Jadwal Pelajaran', group: 'Navigasi', action: () => setActiveTab('jadwal') },
+    { label: 'Buka Data Guru', group: 'Navigasi', action: () => setActiveTab('guru') },
+    { label: 'Buka Kalender & Agenda', group: 'Navigasi', action: () => setActiveTab('kalender') },
+    { label: 'Buka Pengaturan & Kop Sekolah', group: 'Navigasi', action: () => setActiveTab('deploy') },
+    { label: 'Buka Petunjuk & Panduan (Guide)', group: 'Navigasi', action: () => setActiveTab('guide') },
+    {
+      label: '1-Klik Generate Jadwal Otomatis',
+      group: 'Aksi',
+      action: () => {
+        handleGenerateSchedule();
+        setActiveTab('jadwal');
+      },
+    },
+    { label: `Ganti ke Mode ${darkMode ? 'Terang' : 'Gelap'}`, group: 'Tema', action: () => setDarkMode((d) => !d) },
+    {
+      label: `${hoverTipsEnabled ? 'Nonaktifkan' : 'Aktifkan'} Petunjuk Hover Menu (Alt+H)`,
+      group: 'Tema',
+      action: () => setHoverTipsEnabled((v) => !v),
+    },
+    ...teachers.map((t) => ({
+      label: `Guru: ${t.name} (${t.subject})`,
+      group: 'Guru',
+      action: () => {
+        setActiveTab('jadwal');
+        setViewMode('teacher');
+        setSelectedTeacherId(t.id);
+      },
+    })),
+  ].filter((item) => item.label.toLowerCase().includes(cmdQuery.toLowerCase()));
+
+  const appUrl = typeof window !== 'undefined' ? window.location.href : 'https://vercel.com';
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(appUrl)}`;
+  const adminWaFormatted = formatWaDisplay(school.waNumber || '+628315882350');
+
+  const navigateAndCloseDrawer = (tabId) => {
+    setActiveTab(tabId);
+    setShowDrawer(false);
+  };
+
+  return (
+    <div>
+      <HoverTooltipEngine enabled={hoverTipsEnabled && !kioskMode} />
+
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-28 transition-colors duration-300">
+        {/* Header */}
+        {!kioskMode && (
+          <header className="no-print sticky top-0 z-40 backdrop-blur-md bg-white/85 dark:bg-slate-950/85 border-b border-slate-200 dark:border-slate-800 px-4 py-3">
+            <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div
+                  className={`w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br ${accent.grad} flex items-center justify-center text-white font-black text-sm shadow`}
+                >
+                  {getInitials(school.name)}
+                </div>
+                <div className="min-w-0">
+                  <h1 className="text-sm font-black leading-tight truncate">{school.name}</h1>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                    JadwalPro v{APP_VERSION} • {schoolYear} ({semester})
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <div className="hidden md:flex items-center gap-1.5 mr-1">
+                  {Object.entries(ACCENTS).map(([key, val]) => (
+                    <button
+                      key={key}
+                      onClick={() => setAccentKey(key)}
+                      data-tip-title={`Aksen Warna ${val.name}`}
+                      data-tip-cat="Tampilan"
+                      data-tip-desc={`Mengubah warna utama tombol dan sorotan antarmuka ke tema ${val.name}.`}
+                      className={`w-4 h-4 rounded-full bg-gradient-to-br ${val.grad} ${
+                        accentKey === key ? 'ring-2 ring-offset-1 ring-slate-400 dark:ring-white' : 'opacity-65 hover:opacity-100'
+                      }`}
+                    />
+                  ))}
+                </div>
+
+                <button
+                  onClick={() => setShowCmdPalette(true)}
+                  data-tip-title="Pencarian Cepat"
+                  data-tip-cat="Navigasi"
+                  data-tip-desc="Cari menu, aksi otomatis, atau jadwal mengajar guru secara instan."
+                  data-tip-hint="Pintasan: Ctrl + K"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-2 min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                >
+                  <Command className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Cari</span>
+                  <kbd className="hidden sm:inline text-[10px] px-1 rounded bg-slate-200 dark:bg-slate-700">Ctrl+K</kbd>
+                </button>
+
+                <button
+                  onClick={() => setDarkMode((d) => !d)}
+                  data-tip-title={darkMode ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap'}
+                  data-tip-cat="Tema"
+                  data-tip-desc="Mengubah tampilan malam/siang secara halus dan menyimpannya otomatis."
+                  className="p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                >
+                  {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-700" />}
+                </button>
+
+                {/* Lonceng Notifikasi Topbar (sebelah kiri tombol Lainnya) */}
+                <div className="relative">
+                  <button
+                    onClick={() => setShowNotifPopover((v) => !v)}
+                    data-tip-title="Notifikasi Agenda & Pengumuman"
+                    data-tip-cat="Notifikasi"
+                    data-tip-desc="Menampilkan ringkasan agenda & pengumuman terbaru yang belum dibaca."
+                    className="relative p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                  >
+                    <Bell className="w-4 h-4" />
+                    {unreadAgendas.length > 0 && (
+                      <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center animate-pulse border-2 border-white dark:border-slate-950">
+                        {unreadAgendas.length}
+                      </span>
+                    )}
+                  </button>
+
+                  {showNotifPopover && (
+                    <div className="absolute right-0 mt-2 w-72 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-3.5 space-y-2.5 z-50">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-xs">
+                          Notifikasi ({unreadAgendas.length} baru)
+                        </span>
+                        <button
+                          onClick={handleMarkAllAgendasRead}
+                          className="text-[10px] font-bold text-teal-500 hover:underline"
+                        >
+                          Tandai Dibaca
+                        </button>
+                      </div>
+                      <div className="space-y-1.5 max-h-56 overflow-y-auto">
+                        {agendas.length === 0 ? (
+                          <p className="text-[11px] text-slate-400">Belum ada agenda.</p>
+                        ) : (
+                          agendas.slice(0, 5).map((a) => {
+                            const isNew = !readAgendaIds.includes(a.id);
+                            return (
+                              <div
+                                key={a.id}
+                                onClick={() => {
+                                  setShowNotifPopover(false);
+                                  setActiveTab('kalender');
+                                }}
+                                className={`p-2 rounded-xl text-[11px] cursor-pointer border ${
+                                  isNew
+                                    ? 'bg-rose-500/5 border-rose-500/30'
+                                    : 'bg-slate-50 dark:bg-slate-800/60 border-transparent'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between text-[10px] text-slate-500">
+                                  <span className="font-bold text-teal-500">{a.category || 'Agenda'}</span>
+                                  <span>{a.date}</span>
+                                </div>
+                                <p className="font-semibold mt-0.5">{a.title}</p>
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Tombol Lainnya (Topbar) */}
+                <button
+                  onClick={() => setShowDrawer(true)}
+                  data-tip-title="Menu Lainnya & Pengaturan"
+                  data-tip-cat="Navigasi"
+                  data-tip-desc="Buka laci menu untuk mengakses Pengaturan Kop Sekolah, Petunjuk, Mode Kiosk, dan Tooltip Hover."
+                  data-tip-hint="Atau klik Lainnya di dock bawah"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-2 min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                >
+                  <Menu className="w-4 h-4" />
+                  <span className="hidden sm:inline">Lainnya</span>
+                </button>
+              </div>
+            </div>
+          </header>
+        )}
+
+        {/* Main */}
+        <main className={`${kioskMode ? 'max-w-full px-3 py-3' : 'max-w-7xl mx-auto px-4 py-6'} space-y-6`}>
+          {/* TAB BERANDA */}
+          {activeTab === 'beranda' && (
+            <div className="space-y-6">
+              {showOnboarding && (
+                <div className="rounded-2xl p-4 bg-gradient-to-r from-teal-500/10 via-indigo-500/10 to-purple-500/10 border border-teal-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-bold text-sm flex items-center gap-1.5">
+                      <Sparkles className="w-4 h-4 text-teal-500" /> Selamat Datang di JadwalPro v{APP_VERSION}!
+                    </h3>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                      Alur cepat: <b>1. Isi Data Guru</b> → <b>2. Klik Generate</b> → <b>3. Cetak / Kirim WA</b>.
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setShowOnboarding(false);
+                      localStorage.setItem('jp_onboarded', 'true');
+                    }}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold text-white shrink-0 ${accent.btn}`}
+                  >
+                    Mengerti, Mulai
+                  </button>
+                </div>
+              )}
+
+              {/* 1, 2, 3: Linear Magic Border + Gradient Text + Hero Banner Typing Effect */}
+              <div className="magic-border-card">
+                <div className="magic-border-inner hero-dark-banner p-6 md:p-8">
+                  <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/30">
+                      <Sparkles className="w-3.5 h-3.5" /> {school.principal} • NIP {school.nip}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => setActiveTab('jadwal')}
+                        data-tip-title="Mulai Susun Jadwal"
+                        data-tip-cat="Aksi Cepat"
+                        data-tip-desc="Langsung menuju halaman editor jadwal untuk Generate 1-klik atau atur manual."
+                        className={`px-3.5 py-1.5 rounded-xl text-xs font-bold text-white ${accent.btn}`}
+                      >
+                        Susun Jadwal
+                      </button>
+                      <button
+                        onClick={() => setActiveTab('guide')}
+                        data-tip-title="Buka Panduan Lengkap"
+                        data-tip-cat="Petunjuk"
+                        data-tip-desc="Pelajari alur penggunaan lengkap JadwalPro Anti-Bentrok."
+                        className="px-3 py-1.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-slate-100 border border-white/15 transition"
+                      >
+                        Petunjuk
+                      </button>
+                    </div>
+                  </div>
+                  <h2 className="gradient-hero-text mb-2">
+                    JadwalPro Anti-Bentrok
+                  </h2>
+                  <p className="text-sm md:text-base text-slate-300 min-h-[26px]">
+                    {typedText}
+                    <span className="typing-caret" />
+                  </p>
+                  <p className="text-xs text-slate-400 mt-2">{school.address}</p>
+                </div>
+              </div>
+
+              {/* Statistik */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                {[
+                  { label: 'Total Kelas', val: classes.length, color: accent.text },
+                  { label: 'Total Guru', val: teachers.length, color: 'text-indigo-500' },
+                  { label: 'Status Bentrok', val: conflictCount, color: conflictCount > 0 ? 'text-rose-500' : 'text-emerald-500' },
+                  { label: 'Agenda Aktif', val: agendas.length, color: 'text-amber-500' },
+                ].map((stat) => (
+                  <div
+                    key={stat.label}
+                    className="rounded-2xl p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:scale-[1.02] transition"
+                  >
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">{stat.label}</p>
+                    <p className={`text-2xl font-black mt-1 ${stat.color}`}>{stat.val}</p>
+                  </div>
+                ))}
+              </div>
+
+              {/* 8: Calendar Grid 1 Bulan Interaktif + Agenda/Pengumuman TEPAT di bawah kartu statistik */}
+              <CalendarAgendaCard
+                calDate={calDate}
+                setCalDate={setCalDate}
+                selectedDateStr={selectedDateStr}
+                setSelectedDateStr={setSelectedDateStr}
+                agendas={agendas}
+                readAgendaIds={readAgendaIds}
+                onAddAgenda={handleAddAgenda}
+                onDeleteAgenda={handleDeleteAgenda}
+                onMarkAllRead={handleMarkAllAgendasRead}
+                accent={accent}
+                compact
+              />
+
+              {/* 5: Font Family Mix (Editorial 2 Kolom: Serif + Sans-Serif vs Monospace Block) */}
+              <div className="rounded-2xl p-5 md:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 grid md:grid-cols-[1.25fr_1fr] gap-5 items-center">
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2.5">
+                    <div
+                      className={`w-9 h-9 rounded-full bg-gradient-to-br ${accent.grad} flex items-center justify-center text-white font-black text-xs`}
+                    >
+                      {getInitials(school.principal)}
+                    </div>
+                    <span className="text-[11px] font-bold uppercase tracking-widest text-teal-600 dark:text-teal-400">
+                      Arsitektur Jadwal Sekolah Terpadu
+                    </span>
+                  </div>
+                  <h3 className="font-editorial-serif text-2xl md:text-3xl font-bold leading-snug">
+                    Presisi Kurikulum Tanpa Bentrok Lintas {classes.length} Rombel.
+                  </h3>
+                  <p className="text-xs md:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                    Dirancang khusus untuk Kurikulum Sekolah Menengah Pertama dengan validasi tabrakan mengajar real-time, pembatasan jam hari Jumat, penguncian upacara/pramuka, serta distribusi jadwal personal ke WhatsApp guru.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <button
+                      onClick={() => setDarkMode((d) => !d)}
+                      data-tip-title="Sakelar Tema Gelap/Terang"
+                      data-tip-cat="Tampilan"
+                      data-tip-desc="Ganti tampilan antara Mode Malam dan Mode Siang dari ringkasan beranda."
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
+                    >
+                      {darkMode ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-indigo-500" />}
+                      {darkMode ? 'Mode Terang' : 'Mode Gelap'}
+                    </button>
+                    <button
+                      onClick={() => setActiveTab('deploy')}
+                      data-tip-title="Pengaturan & Kop Surat"
+                      data-tip-cat="Konfigurasi"
+                      data-tip-desc="Atur identitas sekolah, unggah logo, dan pilih preset jam pelajaran."
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-teal-500/10 text-teal-600 dark:text-teal-300 border border-teal-500/30"
+                    >
+                      <Settings className="w-3.5 h-3.5" /> Atur Kop & Jam
+                    </button>
+                  </div>
+                </div>
+
+                <div className="font-editorial-mono rounded-2xl p-4 bg-slate-950 text-emerald-300 border border-slate-800 text-[11px] leading-relaxed shadow-inner space-y-1">
+                  <div className="flex items-center justify-between text-slate-400 border-b border-slate-800 pb-1.5 mb-2">
+                    <span>system.config.json</span>
+                    <span className="text-sky-400">v{APP_VERSION}</span>
+                  </div>
+                  <p><span className="text-slate-500">"sekolah":</span> "{school.name}",</p>
+                  <p><span className="text-slate-500">"npsn":</span> "{school.npsn}",</p>
+                  <p><span className="text-slate-500">"periode":</span> "{schoolYear} ({semester})",</p>
+                  <p><span className="text-slate-500">"rombel_aktif":</span> {classes.length},</p>
+                  <p><span className="text-slate-500">"kelengkapan":</span> "{completionPct}% ({filledSlots}/{totalSlots} JP)",</p>
+                  <p><span className="text-slate-500">"bentrok":</span> <span className={conflictCount > 0 ? 'text-rose-400' : 'text-emerald-400'}>{conflictCount}</span>,</p>
+                  <p><span className="text-slate-500">"wa_admin":</span> "{adminWaFormatted}"</p>
+                </div>
+              </div>
+
+              {/* Diagram Distribusi Beban JP Guru */}
+              <div className="rounded-2xl p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-bold text-sm flex items-center gap-2">
+                    <BarChart3 className={`w-4 h-4 ${accent.text}`} /> Distribusi Beban JP Guru
+                  </h3>
+                  <span className="text-[11px] text-slate-500">
+                    {schoolYear} ({semester})
+                  </span>
+                </div>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  {teachers.slice(0, 6).map((t) => {
+                    const actual = teacherJpMap[t.id] || 0;
+                    const target = Number(t.maxJp) || 24;
+                    const pct = Math.min(100, Math.round((actual / target) * 100));
+                    const barColor =
+                      actual > target ? 'bg-rose-500' : actual === target ? 'bg-emerald-500' : 'bg-amber-500';
+                    return (
+                      <div key={t.id} className="space-y-1">
+                        <div className="flex justify-between text-[11px] font-semibold">
+                          <span className="truncate pr-2">{t.name}</span>
+                          <span className="shrink-0 text-slate-500">
+                            {actual} / {target} JP
+                          </span>
+                        </div>
+                        <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                          <div className={`h-full ${barColor} transition-all duration-500`} style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 9: Infinite Logo Slider (Marquee Mitra dengan Gradient Mask & Tautan Aktif) */}
+              <div className="marquee-wrap py-3 border-y border-slate-200 dark:border-slate-800">
+                <div className="marquee-track gap-3 items-center">
+                  {[...PARTNER_LINKS, ...PARTNER_LINKS].map((brand, idx) => (
+                    <a
+                      key={idx}
+                      href={safeUrl(brand.url)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-tip-title={`Mitra: ${brand.name}`}
+                      data-tip-cat="Tautan Resmi"
+                      data-tip-desc={`Buka situs resmi ${brand.name} di tab baru.`}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-teal-500 hover:text-teal-500 transition shadow-xs"
+                    >
+                      <span>{brand.name}</span>
+                      <ExternalLink className="w-3 h-3 opacity-60" />
+                    </a>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB JADWAL */}
+          {activeTab === 'jadwal' && (
+            <div className="space-y-4">
+              <div className="no-print flex flex-wrap items-center justify-between gap-2 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={semester}
+                    onChange={(e) => setSemester(e.target.value)}
+                    data-tip-title="Pilih Semester"
+                    data-tip-cat="Filter Jadwal"
+                    data-tip-desc="Memisahkan penyimpanan jadwal untuk semester Ganjil dan Genap."
+                    className="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800"
+                  >
+                    <option value="Ganjil">Ganjil</option>
+                    <option value="Genap">Genap</option>
+                  </select>
+                  <select
+                    value={daysCount}
+                    onChange={(e) => setDaysCount(Number(e.target.value))}
+                    data-tip-title="Hari Belajar Efektif"
+                    data-tip-cat="Filter Jadwal"
+                    data-tip-desc="Pilih sistem 5 hari sekolah (Senin–Jumat) atau 6 hari (Senin–Sabtu)."
+                    className="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800"
+                  >
+                    <option value={5}>5 Hari</option>
+                    <option value={6}>6 Hari</option>
+                  </select>
+                  <select
+                    value={fridayMaxPeriod}
+                    onChange={(e) => setFridayMaxPeriod(Number(e.target.value))}
+                    data-tip-title="Batas Jam Hari Jumat"
+                    data-tip-cat="Filter Jadwal"
+                    data-tip-desc="Menentukan jumlah jam pelajaran maksimal khusus hari Jumat sebelum pulang awal."
+                    className="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800"
+                  >
+                    {[4, 5, 6, 7, 8].map((n) => (
+                      <option key={n} value={n}>Jumat: {n} Jam</option>
+                    ))}
+                  </select>
+                  <select
+                    value={viewMode}
+                    onChange={(e) => setViewMode(e.target.value)}
+                    data-tip-title="Mode Tampilan Jadwal"
+                    data-tip-cat="Sub-Tab"
+                    data-tip-desc="Beralih antara tampilan Per Kelas, Per Guru, atau Matriks Induk satu hari penuh."
+                    className="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800"
+                  >
+                    <option value="class">Per Kelas</option>
+                    <option value="teacher">Per Guru</option>
+                    <option value="matrix">Matriks Induk</option>
+                  </select>
+                  {viewMode === 'class' && (
+                    <select
+                      value={selectedClass}
+                      onChange={(e) => setSelectedClass(e.target.value)}
+                      className="px-2.5 py-2 rounded-xl text-xs font-bold bg-teal-500/10 text-teal-600 dark:text-teal-300"
+                    >
+                      {classes.map((c) => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
+                    </select>
+                  )}
+                  {viewMode === 'teacher' && (
+                    <>
+                      <select
+                        value={selectedTeacherId}
+                        onChange={(e) => setSelectedTeacherId(e.target.value)}
+                        className="px-2.5 py-2 rounded-xl text-xs font-bold bg-indigo-500/10 text-indigo-600 dark:text-indigo-300"
+                      >
+                        {teachers.map((t) => (
+                          <option key={t.id} value={t.id}>{t.name}</option>
+                        ))}
+                      </select>
+                      <button
+                        onClick={() => handleSendTeacherWA(teachers.find((t) => t.id === selectedTeacherId))}
+                        data-tip-title="Kirim Jadwal ke WhatsApp Guru"
+                        data-tip-cat="WhatsApp"
+                        data-tip-desc="Mengirim ringkasan jadwal mingguan guru terpilih langsung via WhatsApp."
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" /> Kirim WA
+                      </button>
+                    </>
+                  )}
+                  {viewMode === 'matrix' && (
+                    <select
+                      value={selectedMatrixDay}
+                      onChange={(e) => setSelectedMatrixDay(e.target.value)}
+                      className="px-2.5 py-2 rounded-xl text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-300"
+                    >
+                      {activeDays.map((d) => (
+                        <option key={d} value={d}>{d}</option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold">
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={lockUpacara}
+                      onChange={(e) => setLockUpacara(e.target.checked)}
+                      className="accent-teal-600 rounded"
+                    />
+                    <Flag className="w-3 h-3 text-rose-500" /> Kunci Upacara (Senin Jam 1)
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={lockPramuka}
+                      onChange={(e) => setLockPramuka(e.target.checked)}
+                      className="accent-teal-600 rounded"
+                    />
+                    Kunci Pramuka (Sabtu Jam 8)
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5 w-full">
+                  <button
+                    onClick={handleGenerateSchedule}
+                    data-tip-title="Generate Jadwal Otomatis"
+                    data-tip-cat="Generator"
+                    data-tip-desc="Menyusun jadwal seluruh kelas tanpa bentrok dengan menghormati slot yang dikunci."
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-white ${accent.btn}`}
+                  >
+                    <Wand2 className="w-3.5 h-3.5" /> Generate
+                  </button>
+                  <button
+                    onClick={handleUndoSchedule}
+                    disabled={scheduleHistory.length === 0}
+                    data-tip-title="Urungkan Perubahan Jadwal"
+                    data-tip-cat="Riwayat"
+                    data-tip-desc="Mengembalikan susunan jadwal ke draf sebelumnya (maks. 5 riwayat)."
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 disabled:opacity-40"
+                  >
+                    <History className="w-3.5 h-3.5" /> Undo ({scheduleHistory.length})
+                  </button>
+                  <button
+                    onClick={() => setShowBroadcastWaModal(true)}
+                    data-tip-title="Broadcast WA ke Semua Guru"
+                    data-tip-cat="WhatsApp"
+                    data-tip-desc="Membuka daftar pengiriman jadwal massal per guru lengkap dengan status terkirim."
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white"
+                  >
+                    <Send className="w-3.5 h-3.5" /> Broadcast WA
+                  </button>
+                  <button
+                    onClick={() => setKioskMode((k) => !k)}
+                    data-tip-title="Mode Kiosk Layar Penuh"
+                    data-tip-cat="Tampilan"
+                    data-tip-desc="Menyembunyikan header & dock bar untuk tampilan TV informasi di ruang guru."
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-700 hover:bg-slate-800 text-white"
+                  >
+                    {kioskMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                    {kioskMode ? 'Keluar Kiosk' : 'Kiosk'}
+                  </button>
+                  <button
+                    onClick={() => setShowCopyPeriodModal(true)}
+                    data-tip-title="Salin dari Periode Lain"
+                    data-tip-cat="Periode"
+                    data-tip-desc="Menyalin draf jadwal dari tahun pelajaran atau semester sebelumnya."
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white"
+                  >
+                    <Copy className="w-3.5 h-3.5" /> Salin Periode
+                  </button>
+                  <button
+                    onClick={handleCopyWA}
+                    data-tip-title="Salin Teks Jadwal (WA)"
+                    data-tip-cat="Ekspor"
+                    data-tip-desc="Menyalin format teks rapi jadwal kelas/guru aktif ke clipboard."
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
+                  >
+                    <Share2 className="w-3.5 h-3.5" /> Salin WA
+                  </button>
+                  <button
+                    onClick={() => {
+                      setPrintAllMode(false);
+                      setTimeout(() => window.print(), 100);
+                    }}
+                    data-tip-title="Cetak Jadwal Aktif"
+                    data-tip-cat="Cetak / PDF"
+                    data-tip-desc="Mencetak jadwal tampilan aktif lengkap dengan kop sekolah & tanda tangan Kepala Sekolah."
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white"
+                  >
+                    <Printer className="w-3.5 h-3.5" /> Cetak
+                  </button>
+                  <button
+                    onClick={() => {
+                      setPrintAllMode(true);
+                      setTimeout(() => window.print(), 150);
+                    }}
+                    data-tip-title="Cetak Semua Rombel"
+                    data-tip-cat="Cetak / PDF"
+                    data-tip-desc="Menyiapkan seluruh halaman jadwal kelas untuk dicetak atau disimpan menjadi PDF sekaligus."
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-purple-600 hover:bg-purple-700 text-white"
+                  >
+                    <Printer className="w-3.5 h-3.5" /> Cetak Semua Kelas
+                  </button>
+                  <button
+                    onClick={handleResetSchedules}
+                    data-tip-title="Reset Jadwal Periode Ini"
+                    data-tip-cat="Bahaya"
+                    data-tip-desc="Mengosongkan seluruh slot jadwal periode aktif (dapat di-Undo)."
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" /> Reset
+                  </button>
+                </div>
+              </div>
+
+              {/* Kelengkapan */}
+              <div className="no-print p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1.5">
+                <div className="flex items-center justify-between text-xs font-semibold">
+                  <span>Kelengkapan Jadwal ({schoolYear} - {semester})</span>
+                  <span className={`${accent.text} font-bold`}>
+                    {completionPct}% ({filledSlots} / {totalSlots} slot terisi)
+                  </span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                  <div
+                    className={`h-full bg-gradient-to-r ${accent.grad} transition-all duration-500`}
+                    style={{ width: `${completionPct}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* Deteksi Guru Kosong */}
+              <div className="no-print p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-xs font-bold flex items-center gap-1.5">
+                    <Users className={`w-3.5 h-3.5 ${accent.text}`} /> Deteksi Guru Kosong Real-Time
+                  </h4>
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      value={freeCheckDay}
+                      onChange={(e) => setFreeCheckDay(e.target.value)}
+                      className="px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-100 dark:bg-slate-800"
+                    >
+                      {activeDays.map((d) => (
+                        <option key={d} value={d}>{d}</option>
+                      ))}
+                    </select>
+                    <select
+                      value={freeCheckPeriod}
+                      onChange={(e) => setFreeCheckPeriod(Number(e.target.value))}
+                      className="px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-100 dark:bg-slate-800"
+                    >
+                      {PERIODS.map((p) => (
+                        <option key={p} value={p}>Jam {p}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {freeTeachers.length === 0 ? (
+                    <span className="text-[11px] text-slate-400">Semua guru sedang mengajar / izin di jam ini.</span>
+                  ) : (
+                    freeTeachers.map((t) => (
+                      <button
+                        key={t.id}
+                        onClick={() => handleSendTeacherWA(t)}
+                        data-tip-title={`Hubungi ${t.name}`}
+                        data-tip-cat="Guru Kosong"
+                        data-tip-desc="Klik untuk menghubungi guru yang sedang kosong via WhatsApp (mis. tugas piket/pengganti)."
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30 hover:bg-emerald-600 hover:text-white transition"
+                      >
+                        <MessageCircle className="w-3 h-3" /> {t.name} ({t.code})
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              {/* Tabel Jadwal */}
+              {!printAllMode && (
+                <div className="overflow-x-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3">
+                  <div className="hidden print:block">
+                    {renderLetterhead(
+                      viewMode === 'class'
+                        ? `Jadwal Pelajaran Kelas ${selectedClass}`
+                        : viewMode === 'teacher'
+                        ? `Jadwal Mengajar — ${teachers.find((t) => t.id === selectedTeacherId)?.name || ''}`
+                        : `Matriks Induk — Hari ${selectedMatrixDay}`
+                    )}
+                  </div>
+                  {viewMode !== 'matrix' ? (
+                    <table className="w-full text-xs border-collapse">
+                      <thead>
+                        <tr className="bg-slate-100 dark:bg-slate-800/80">
+                          <th className="p-2 border border-slate-200 dark:border-slate-700 w-28">Jam / Waktu</th>
+                          {activeDays.map((day) => (
+                            <th key={day} className="p-2 border border-slate-200 dark:border-slate-700 min-w-[115px]">
+                              {day}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {PERIODS.map((period) => (
+                          <React.Fragment key={period}>
+                            <tr>
+                              <td className="p-2 border border-slate-200 dark:border-slate-700 text-center bg-slate-50 dark:bg-slate-900/50">
+                                <div className="font-bold">Jam {period}</div>
+                                <div className="text-[10px] text-slate-500">{periodTimes[period] || ''}</div>
+                              </td>
+                              {activeDays.map((day) => {
+                                const slot = schedules.find(
+                                  (s) =>
+                                    s.day === day &&
+                                    s.period === period &&
+                                    (viewMode === 'class'
+                                      ? s.className === selectedClass
+                                      : s.teacherId === selectedTeacherId)
+                                );
+                                const teacher =
+                                  slot && !slot.isFixedEvent
+                                    ? teachers.find((t) => t.id === slot.teacherId)
+                                    : null;
+                                const isFridayBlocked = day === 'Jumat' && period > fridayMaxPeriod;
+                                return (
+                                  <td
+                                    key={day}
+                                    onDragOver={(e) => {
+                                      if (viewMode === 'class' && !isFridayBlocked) e.preventDefault();
+                                    }}
+                                    onDrop={() => {
+                                      if (viewMode === 'class' && !isFridayBlocked) {
+                                        handleDropSlot(day, period, selectedClass);
+                                      }
+                                    }}
+                                    onClick={() => {
+                                      if (viewMode === 'class' && !isFridayBlocked) {
+                                        setSlotModal({
+                                          day,
+                                          period,
+                                          className: selectedClass,
+                                          currentTeacherId: slot?.teacherId || '',
+                                        });
+                                      }
+                                    }}
+                                    className={`p-1.5 border border-slate-200 dark:border-slate-700 align-top ${
+                                      isFridayBlocked
+                                        ? 'bg-slate-100/70 dark:bg-slate-800/40 text-center text-[10px] text-slate-400'
+                                        : viewMode === 'class'
+                                        ? 'cursor-pointer hover:bg-teal-500/5'
+                                        : ''
+                                    }`}
+                                  >
+                                    {isFridayBlocked ? (
+                                      <div className="h-10 flex items-center justify-center">Pulang Awal</div>
+                                    ) : slot ? (
+                                      <div
+                                        draggable={viewMode === 'class' && !slot.locked}
+                                        onDragStart={() => setDraggedSlot({ day, period, className: selectedClass })}
+                                        onDragEnd={() => setDraggedSlot(null)}
+                                        className={`p-2 rounded-lg text-[11px] flex items-start justify-between gap-1 ${
+                                          slot.isFixedEvent
+                                            ? 'bg-purple-500/15 border border-purple-500/40'
+                                            : slot.locked
+                                            ? 'bg-amber-500/15 border border-amber-500/40'
+                                            : 'bg-teal-500/10 border border-teal-500/30 cursor-grab active:cursor-grabbing'
+                                        }`}
+                                      >
+                                        <div>
+                                          <p className="font-bold leading-tight">
+                                            {slot.isFixedEvent
+                                              ? slot.eventLabel
+                                              : viewMode === 'class'
+                                              ? teacher?.subject || '-'
+                                              : slot.className}
+                                          </p>
+                                          <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                                            {slot.isFixedEvent
+                                              ? slot.eventCode || 'TETAP'
+                                              : viewMode === 'class'
+                                              ? teacher?.code || '-'
+                                              : teacher?.subject || '-'}
+                                          </p>
+                                        </div>
+                                        <button
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleToggleLockSlot(day, period, slot.className);
+                                          }}
+                                          className="text-slate-400 hover:text-amber-500"
+                                        >
+                                          {slot.locked ? (
+                                            <Lock className="w-3 h-3 text-amber-500" />
+                                          ) : (
+                                            <Unlock className="w-3 h-3" />
+                                          )}
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <div className="h-10 flex items-center justify-center text-[10px] text-slate-400">
+                                        {viewMode === 'class' ? '+ Isi' : '-'}
+                                      </div>
+                                    )}
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                            {breakAfter[period] && (
+                              <tr>
+                                <td
+                                  colSpan={activeDays.length + 1}
+                                  className="p-1.5 text-center text-[10px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-slate-200 dark:border-slate-700"
+                                >
+                                  {breakAfter[period]}
+                                </td>
+                              </tr>
+                            )}
+                          </React.Fragment>
+                        ))}
+                      </tbody>
+                    </table>
+                  ) : (
+                    <table className="w-full text-[11px] border-collapse">
+                      <thead>
+                        <tr className="bg-slate-100 dark:bg-slate-800">
+                          <th className="p-2 border border-slate-200 dark:border-slate-700">Kelas</th>
+                          {PERIODS.map((p) => (
+                            <th key={p} className="p-2 border border-slate-200 dark:border-slate-700">Jam {p}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {classes.map((cls) => (
+                          <tr key={cls}>
+                            <td className="p-1.5 border border-slate-200 dark:border-slate-700 font-bold text-center">
+                              {cls}
+                            </td>
+                            {PERIODS.map((p) => {
+                              const sl = schedules.find(
+                                (s) => s.day === selectedMatrixDay && s.period === p && s.className === cls
+                              );
+                              const tc =
+                                sl && !sl.isFixedEvent ? teachers.find((t) => t.id === sl.teacherId) : null;
+                              return (
+                                <td
+                                  key={p}
+                                  onClick={() =>
+                                    setSlotModal({
+                                      day: selectedMatrixDay,
+                                      period: p,
+                                      className: cls,
+                                      currentTeacherId: sl?.teacherId || '',
+                                    })
+                                  }
+                                  className="p-1.5 border border-slate-200 dark:border-slate-700 text-center cursor-pointer hover:bg-teal-500/10"
+                                >
+                                  {sl?.isFixedEvent ? sl.eventCode : tc ? tc.code : '-'}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                  <div className="hidden print:block">{renderSignatureBlock()}</div>
+                </div>
+              )}
+
+              {/* Cetak Semua Kelas */}
+              {printAllMode && (
+                <div className="space-y-8">
+                  <div className="no-print flex justify-end">
+                    <button
+                      onClick={() => setPrintAllMode(false)}
+                      className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800"
+                    >
+                      Tutup Mode Cetak Semua
+                    </button>
+                  </div>
+                  {classes.map((cls) => (
+                    <div
+                      key={cls}
+                      className="print-page p-6 rounded-2xl bg-white text-slate-900 border border-slate-300 space-y-4"
+                    >
+                      {renderLetterhead(`JADWAL PELAJARAN KELAS ${cls}`)}
+                      <table className="w-full text-[11px] border-collapse">
+                        <thead>
+                          <tr className="bg-slate-100">
+                            <th className="p-1.5 border border-slate-400 w-24">Jam / Waktu</th>
+                            {activeDays.map((day) => (
+                              <th key={day} className="p-1.5 border border-slate-400">{day}</th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {PERIODS.map((period) => (
+                            <React.Fragment key={period}>
+                              <tr>
+                                <td className="p-1.5 border border-slate-400 text-center">
+                                  <div className="font-bold">Jam {period}</div>
+                                  <div className="text-[9px]">{periodTimes[period] || ''}</div>
+                                </td>
+                                {activeDays.map((day) => {
+                                  const sl = schedules.find(
+                                    (s) => s.day === day && s.period === period && s.className === cls
+                                  );
+                                  const tc =
+                                    sl && !sl.isFixedEvent ? teachers.find((t) => t.id === sl.teacherId) : null;
+                                  return (
+                                    <td key={day} className="p-1.5 border border-slate-400 text-center">
+                                      {sl?.isFixedEvent ? (
+                                        <>
+                                          <div className="font-bold">{sl.eventLabel}</div>
+                                          <div className="text-[9px]">{sl.eventCode}</div>
+                                        </>
+                                      ) : tc ? (
+                                        <>
+                                          <div className="font-bold">{tc.subject}</div>
+                                          <div className="text-[9px]">{tc.code}</div>
+                                        </>
+                                      ) : (
+                                        '-'
+                                      )}
+                                    </td>
+                                  );
+                                })}
+                              </tr>
+                              {breakAfter[period] && (
+                                <tr>
+                                  <td
+                                    colSpan={activeDays.length + 1}
+                                    className="p-1 text-center text-[10px] font-bold bg-slate-200 text-slate-700 border border-slate-400"
+                                  >
+                                    {breakAfter[period]}
+                                  </td>
+                                </tr>
+                              )}
+                            </React.Fragment>
+                          ))}
+                        </tbody>
+                      </table>
+                      {renderSignatureBlock()}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB DATA GURU */}
+          {activeTab === 'guru' && (
+            <div className="grid lg:grid-cols-3 gap-4">
+              <form
+                onSubmit={handleSaveTeacher}
+                className="rounded-2xl p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3 h-fit"
+              >
+                <div className="flex items-center gap-3">
+                  <div className={`w-11 h-11 rounded-full bg-gradient-to-br ${accent.grad} flex items-center justify-center text-white font-black text-sm`}>
+                    {getInitials(teacherForm.name)}
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-sm">
+                      {editingTeacherId ? 'Edit Data Guru' : 'Tambah Data Guru'}
+                    </h3>
+                    <p className="text-[10px] text-slate-500">Avatar inisial real-time</p>
+                  </div>
+                </div>
+
+                <input
+                  placeholder="Nama Lengkap & Gelar"
+                  value={teacherForm.name}
+                  onChange={(e) => setTeacherForm((p) => ({ ...p, name: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-xl text-xs bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    placeholder="Mata Pelajaran"
+                    value={teacherForm.subject}
+                    onChange={(e) => setTeacherForm((p) => ({ ...p, subject: e.target.value }))}
+                    className="px-3 py-2 rounded-xl text-xs bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                  />
+                  <input
+                    placeholder="Kode (cth: MTK1)"
+                    value={teacherForm.code}
+                    onChange={(e) => setTeacherForm((p) => ({ ...p, code: e.target.value }))}
+                    className="px-3 py-2 rounded-xl text-xs bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                  />
+                </div>
+                <input
+                  placeholder="No. WhatsApp Guru (cth: +6281234567890)"
+                  value={teacherForm.wa}
+                  onChange={(e) => setTeacherForm((p) => ({ ...p, wa: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-xl text-xs bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                />
+                {teacherForm.wa && (() => {
+                  const norm = normalizeWa(teacherForm.wa);
+                  const valid = norm.length >= 11 && norm.length <= 15;
+                  return (
+                    <p className={`text-[10px] font-semibold -mt-2 ${valid ? 'text-emerald-500' : 'text-rose-500'}`}>
+                      {valid ? `Format baku valid: ${formatWaDisplay(teacherForm.wa)}` : 'Nomor WA kurang tepat (min. 10 digit).'}
+                    </p>
+                  );
+                })()}
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-500">Target JP / Minggu</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={48}
+                    value={teacherForm.maxJp}
+                    onChange={(e) => setTeacherForm((p) => ({ ...p, maxJp: e.target.value }))}
+                    className="w-full mt-1 px-3 py-2 rounded-xl text-xs bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-[11px] font-semibold text-slate-500">Kelas yang Diampu</span>
+                    <div className="flex gap-1">
+                      <input
+                        placeholder="VII-I"
+                        value={newClassName}
+                        onChange={(e) => setNewClassName(e.target.value)}
+                        className="w-16 px-2 py-0.5 rounded-lg text-[10px] bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddClass}
+                        className={`px-2 py-0.5 rounded-lg text-[10px] font-bold text-white ${accent.btn}`}
+                      >
+                        + Kelas
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto">
+                    {classes.map((cls) => {
+                      const active = teacherForm.assignedClasses.includes(cls);
+                      return (
+                        <div key={cls} className="inline-flex items-center">
+                          <button
+                            type="button"
+                            onClick={() => toggleFormClass(cls)}
+                            className={`pl-2 pr-1.5 py-1 rounded-l-lg text-[11px] font-bold border transition ${
+                              active
+                                ? 'bg-indigo-600 text-white border-indigo-600'
+                                : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+                            }`}
+                          >
+                            {cls}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteClass(cls)}
+                            className="px-1.5 py-1 rounded-r-lg text-[11px] font-bold border border-l-0 border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-rose-500 hover:bg-rose-500 hover:text-white"
+                          >
+                            ×
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <span className="text-[11px] font-semibold text-slate-500 block mb-1">
+                    Hari Tidak Bisa Mengajar
+                  </span>
+                  <div className="flex flex-wrap gap-1">
+                    {DAYS_ALL.map((d) => {
+                      const active = teacherForm.unavailableDays.includes(d);
+                      return (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => toggleUnavailableDay(d)}
+                          className={`px-2 py-1 rounded-lg text-[10px] font-bold border ${
+                            active
+                              ? 'bg-rose-600 text-white border-rose-600'
+                              : 'border-slate-300 dark:border-slate-700 text-slate-500'
+                          }`}
+                        >
+                          {d}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex gap-2">
+                  <button
+                    type="submit"
+                    className={`flex-1 py-2.5 rounded-xl text-xs font-bold text-white ${accent.btn}`}
+                  >
+                    {editingTeacherId ? 'Simpan Perubahan' : 'Tambah Guru'}
+                  </button>
+                  {editingTeacherId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingTeacherId(null);
+                        setTeacherForm({
+                          name: '',
+                          subject: '',
+                          code: '',
+                          wa: '',
+                          maxJp: 24,
+                          assignedClasses: [],
+                          unavailableDays: [],
+                        });
+                      }}
+                      className="px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-700"
+                    >
+                      Batal
+                    </button>
+                  )}
+                </div>
+              </form>
+
+              <div className="lg:col-span-2 space-y-3">
+                {/* Filter & CSV Toolbar */}
+                <div className="flex flex-wrap gap-2">
+                  <div className="relative flex-1 min-w-[180px]">
+                    <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      placeholder="Cari guru / mapel / kode..."
+                      value={searchTeacher}
+                      onChange={(e) => setSearchTeacher(e.target.value)}
+                      className="w-full pl-9 pr-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+                    />
+                  </div>
+                  <select
+                    value={filterSubject}
+                    onChange={(e) => setFilterSubject(e.target.value)}
+                    data-tip-title="Filter Mata Pelajaran"
+                    data-tip-cat="Filter"
+                    data-tip-desc="Menyaring daftar guru berdasarkan mata pelajaran tertentu."
+                    className="px-3 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+                  >
+                    {uniqueSubjects.map((subj) => (
+                      <option key={subj} value={subj}>
+                        {subj === 'ALL' ? 'Semua Mapel' : subj}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    onClick={() => setFilterUnderJp((f) => !f)}
+                    data-tip-title="Filter Guru Kurang JP"
+                    data-tip-cat="Filter"
+                    data-tip-desc="Hanya menampilkan guru yang jam mengajar terjadwalnya masih di bawah target JP."
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border ${
+                      filterUnderJp
+                        ? 'bg-amber-500 text-white border-amber-500'
+                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
+                    }`}
+                  >
+                    <Filter className="w-3.5 h-3.5" /> Kurang JP
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    onClick={handleDownloadCsvTemplate}
+                    data-tip-title="Unduh Template CSV"
+                    data-tip-cat="CSV"
+                    data-tip-desc="Mengunduh contoh format tabel CSV untuk impor massal data guru."
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-slate-200 dark:bg-slate-800"
+                  >
+                    <Download className="w-3.5 h-3.5" /> Template CSV
+                  </button>
+                  <label
+                    data-tip-title="Import Data Guru (CSV)"
+                    data-tip-cat="CSV"
+                    data-tip-desc="Memasukkan banyak data guru sekaligus dari berkas CSV."
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-indigo-600 text-white cursor-pointer hover:bg-indigo-700"
+                  >
+                    <Upload className="w-3.5 h-3.5" /> Import CSV
+                    <input type="file" accept=".csv" onChange={handleImportCsv} className="hidden" />
+                  </label>
+                  <button
+                    onClick={handleExportRekapJpCsv}
+                    data-tip-title="Unduh Rekap JP (CSV)"
+                    data-tip-cat="Laporan"
+                    data-tip-desc="Mengekspor rekap beban mengajar tiap guru ke file CSV."
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-600 text-white hover:bg-emerald-700"
+                  >
+                    <Download className="w-3.5 h-3.5" /> Rekap JP (CSV)
+                  </button>
+                  <button
+                    onClick={() => setShowBroadcastWaModal(true)}
+                    data-tip-title="Broadcast WA Semua Guru"
+                    data-tip-cat="WhatsApp"
+                    data-tip-desc="Kirim jadwal mengajar ke masing-masing guru lewat WhatsApp."
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-700 text-white hover:bg-emerald-800"
+                  >
+                    <Send className="w-3.5 h-3.5" /> Broadcast WA
+                  </button>
+                </div>
+
+                {/* Daftar Kartu Guru */}
+                <div className="grid sm:grid-cols-2 gap-3">
+                  {filteredTeachers.length === 0 ? (
+                    <div className="sm:col-span-2 p-8 text-center rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-400">
+                      Tidak ada guru yang cocok dengan filter.
+                    </div>
+                  ) : (
+                    filteredTeachers.map((t) => {
+                      const actual = teacherJpMap[t.id] || 0;
+                      const target = Number(t.maxJp) || 24;
+                      const jpColor =
+                        actual > target
+                          ? 'text-rose-500'
+                          : actual === target
+                          ? 'text-emerald-500'
+                          : 'text-amber-500';
+                      return (
+                        <div
+                          key={t.id}
+                          className="rounded-2xl p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col gap-2"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className={`w-10 h-10 shrink-0 rounded-full bg-gradient-to-br ${accent.grad} flex items-center justify-center text-white font-black text-xs`}>
+                                {getInitials(t.name)}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="font-bold text-xs truncate">{t.name}</p>
+                                <p className="text-[11px] text-slate-500 truncate">
+                                  {t.subject} • <b>{t.code}</b>
+                                </p>
+                              </div>
+                            </div>
+                            <span className={`text-[11px] font-black shrink-0 ${jpColor}`}>
+                              {actual}/{target} JP
+                            </span>
+                          </div>
+                          {t.wa && (
+                            <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
+                              WA: {formatWaDisplay(t.wa)}
+                            </p>
+                          )}
+                          <div className="flex flex-wrap gap-1 pt-1">
+                            <button
+                              onClick={() => handleSendTeacherWA(t)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
+                            >
+                              <MessageCircle className="w-3 h-3" /> Kirim WA
+                            </button>
+                            <button
+                              onClick={() => handleEditTeacher(t)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700"
+                            >
+                              <Edit3 className="w-3 h-3" /> Edit
+                            </button>
+                            <button
+                              onClick={() => handleDeleteTeacher(t.id)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-rose-500/15 text-rose-500 hover:bg-rose-600 hover:text-white"
+                            >
+                              <Trash2 className="w-3 h-3" /> Hapus
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB KALENDER */}
+          {activeTab === 'kalender' && (
+            <CalendarAgendaCard
+              calDate={calDate}
+              setCalDate={setCalDate}
+              selectedDateStr={selectedDateStr}
+              setSelectedDateStr={setSelectedDateStr}
+              agendas={agendas}
+              readAgendaIds={readAgendaIds}
+              onAddAgenda={handleAddAgenda}
+              onDeleteAgenda={handleDeleteAgenda}
+              onMarkAllRead={handleMarkAllAgendasRead}
+              accent={accent}
+            />
+          )}
+
+          {/* TAB PETUNJUK / GUIDE */}
+          {activeTab === 'guide' && (
+            <GuideSection
+              appVersion={APP_VERSION}
+              appBuild={APP_BUILD}
+              accent={accent}
+              onNavigate={(tab) => setActiveTab(tab)}
+            />
+          )}
+
+          {/* TAB PENGATURAN & KOP SEKOLAH (DEPLOY) */}
+          {activeTab === 'deploy' && (
+            <div className="grid lg:grid-cols-2 gap-4">
+              {/* Identitas Sekolah & Kop Dokumen */}
+              <div className="rounded-2xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+                <h3 className="font-bold text-sm flex items-center gap-2">
+                  <Settings className={`w-4 h-4 ${accent.text}`} /> Identitas Sekolah & Kop Dokumen
+                </h3>
+                <div className="space-y-2.5 text-xs">
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-semibold text-slate-500">1. Nama Sekolah</span>
+                    <input
+                      value={school.name}
+                      onChange={(e) => setSchool((s) => ({ ...s, name: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                    />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-semibold text-slate-500">2. Alamat Sekolah</span>
+                    <input
+                      value={school.address}
+                      onChange={(e) => setSchool((s) => ({ ...s, address: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                    />
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <label className="block space-y-1">
+                      <span className="text-[11px] font-semibold text-slate-500">3. NPSN</span>
+                      <input
+                        value={school.npsn}
+                        onChange={(e) => setSchool((s) => ({ ...s, npsn: e.target.value }))}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                      />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="text-[11px] font-semibold text-slate-500">Kontak WA (+628...)</span>
+                      <input
+                        value={school.waNumber}
+                        onChange={(e) => setSchool((s) => ({ ...s, waNumber: e.target.value }))}
+                        onBlur={(e) =>
+                          e.target.value.trim() &&
+                          setSchool((s) => ({ ...s, waNumber: formatWaDisplay(s.waNumber) }))
+                        }
+                        className="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                      />
+                    </label>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <label className="block space-y-1">
+                      <span className="text-[11px] font-semibold text-slate-500">4. Kepala Sekolah</span>
+                      <input
+                        value={school.principal}
+                        onChange={(e) => setSchool((s) => ({ ...s, principal: e.target.value }))}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                      />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="text-[11px] font-semibold text-slate-500">NIP Kepala Sekolah</span>
+                      <input
+                        value={school.nip}
+                        onChange={(e) => setSchool((s) => ({ ...s, nip: e.target.value }))}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                      />
+                    </label>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <label className="block space-y-1">
+                      <span className="text-[11px] font-semibold text-slate-500">5. Semester</span>
+                      <select
+                        value={semester}
+                        onChange={(e) => setSemester(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl font-bold bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                      >
+                        <option value="Ganjil">Ganjil</option>
+                        <option value="Genap">Genap</option>
+                      </select>
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="text-[11px] font-semibold text-slate-500">6. Tahun Pelajaran</span>
+                      <input
+                        value={schoolYear}
+                        onChange={(e) => setSchoolYear(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl font-bold bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                      />
+                    </label>
+                  </div>
+
+                  {/* Upload Logo Kabupaten & Logo Sekolah */}
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2 text-center">
+                      <p className="text-[11px] font-semibold text-slate-500">Logo Kabupaten (Kiri)</p>
+                      <div className="h-16 flex items-center justify-center">
+                        {school.logoKabupaten ? (
+                          <img src={school.logoKabupaten} alt="Logo Kab." className="h-14 w-14 object-contain rounded" />
+                        ) : (
+                          <span className="text-[10px] text-slate-400">Belum ada logo</span>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-center gap-1.5">
+                        <label className={`px-2.5 py-1 rounded-lg text-[10px] font-bold text-white cursor-pointer ${accent.btn}`}>
+                          Upload
+                          <input type="file" accept="image/*" onChange={(e) => handleLogoUpload('logoKabupaten', e)} className="hidden" />
+                        </label>
+                        {school.logoKabupaten && (
+                          <button
+                            type="button"
+                            onClick={() => setSchool((s) => ({ ...s, logoKabupaten: '' }))}
+                            className="px-2 py-1 rounded-lg text-[10px] font-bold bg-rose-500/15 text-rose-500"
+                          >
+                            Reset
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2 text-center">
+                      <p className="text-[11px] font-semibold text-slate-500">Logo Sekolah (Kanan)</p>
+                      <div className="h-16 flex items-center justify-center">
+                        {school.logoSekolah ? (
+                          <img src={school.logoSekolah} alt="Logo Sekolah" className="h-14 w-14 object-contain rounded" />
+                        ) : (
+                          <span className="text-[10px] text-slate-400">Belum ada logo</span>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-center gap-1.5">
+                        <label className={`px-2.5 py-1 rounded-lg text-[10px] font-bold text-white cursor-pointer ${accent.btn}`}>
+                          Upload
+                          <input type="file" accept="image/*" onChange={(e) => handleLogoUpload('logoSekolah', e)} className="hidden" />
+                        </label>
+                        {school.logoSekolah && (
+                          <button
+                            type="button"
+                            onClick={() => setSchool((s) => ({ ...s, logoSekolah: '' }))}
+                            className="px-2 py-1 rounded-lg text-[10px] font-bold bg-rose-500/15 text-rose-500"
+                          >
+                            Reset
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Preview Kop Dokumen */}
+                  <div className="pt-2">
+                    <p className="text-[10px] font-semibold text-slate-500 mb-1.5">Pratinjau Kop Dokumen (Cetak / PDF):</p>
+                    <div className="p-3 rounded-xl bg-white border border-slate-300 overflow-x-auto">
+                      {renderLetterhead('JADWAL PELAJARAN')}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Pengaturan Jam & Istirahat + Backup & QR */}
+              <div className="space-y-4">
+                <div className="rounded-2xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-bold text-sm flex items-center gap-2">
+                      <Clock className={`w-4 h-4 ${accent.text}`} /> Pengaturan Jam & Istirahat
+                    </h3>
+                    <button
+                      onClick={() => handleApplyPreset('normal')}
+                      className="text-[11px] font-bold text-teal-500 hover:underline"
+                    >
+                      Reset Default
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    {Object.entries(TIME_PRESETS).map(([key, p]) => (
+                      <button
+                        key={key}
+                        onClick={() => handleApplyPreset(key)}
+                        className="px-2 py-2 rounded-xl text-[11px] font-bold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-teal-600 hover:text-white hover:border-teal-600 transition"
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
+                      <label className="space-y-1">
+                        <span className="font-semibold text-slate-500">Mulai Jam 1</span>
+                        <input
+                          type="time"
+                          value={timeConfig.startTime}
+                          onChange={(e) => setTimeConfig((c) => ({ ...c, startTime: e.target.value }))}
+                          className="w-full px-2 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-semibold text-slate-500">Durasi 1 JP (mnt)</span>
+                        <input
+                          type="number"
+                          min={15}
+                          max={120}
+                          value={timeConfig.jpDuration}
+                          onChange={(e) => setTimeConfig((c) => ({ ...c, jpDuration: e.target.value }))}
+                          className="w-full px-2 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-semibold text-slate-500">Ist. 1 stlh Jam</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={8}
+                          value={timeConfig.break1After}
+                          onChange={(e) => setTimeConfig((c) => ({ ...c, break1After: e.target.value }))}
+                          className="w-full px-2 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-semibold text-slate-500">Durasi Ist. 1</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={90}
+                          value={timeConfig.break1Duration}
+                          onChange={(e) => setTimeConfig((c) => ({ ...c, break1Duration: e.target.value }))}
+                          className="w-full px-2 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-semibold text-slate-500">Ist. 2 stlh Jam</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={8}
+                          value={timeConfig.break2After}
+                          onChange={(e) => setTimeConfig((c) => ({ ...c, break2After: e.target.value }))}
+                          className="w-full px-2 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-semibold text-slate-500">Durasi Ist. 2</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={90}
+                          value={timeConfig.break2Duration}
+                          onChange={(e) => setTimeConfig((c) => ({ ...c, break2Duration: e.target.value }))}
+                          className="w-full px-2 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                        />
+                      </label>
+                    </div>
+                    <button
+                      onClick={handleRecalcPeriodTimes}
+                      className={`w-full py-2 rounded-xl text-xs font-bold text-white ${accent.btn}`}
+                    >
+                      Hitung Ulang Jam Otomatis
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    {PERIODS.map((p) => (
+                      <div key={p} className="flex items-center gap-2">
+                        <span className="text-[11px] font-bold w-11">Jam {p}</span>
+                        <input
+                          value={periodTimes[p] || ''}
+                          onChange={(e) => setPeriodTimes((prev) => ({ ...prev, [p]: e.target.value }))}
+                          className="flex-1 px-2 py-1.5 rounded-lg text-[11px] bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Backup & QR Code */}
+                <div className="rounded-2xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+                  <div className="space-y-2 w-full">
+                    <h3 className="font-bold text-sm flex items-center gap-2">
+                      <QrCode className={`w-4 h-4 ${accent.text}`} /> Backup Data & QR Tautan
+                    </h3>
+                    <p className="text-[11px] text-slate-500">
+                      Simpan seluruh data jadwal, logo, dan guru ke file JSON atau bagikan QR Code ke guru.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        onClick={handleExportJSON}
+                        className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-white ${accent.btn}`}
+                      >
+                        <Download className="w-3.5 h-3.5" /> Export JSON
+                      </button>
+                      <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800 cursor-pointer">
+                        <Upload className="w-3.5 h-3.5" /> Restore JSON
+                        <input type="file" accept=".json" onChange={handleImportJSON} className="hidden" />
+                      </label>
+                    </div>
+                  </div>
+                  <img
+                    src={qrUrl}
+                    alt="QR Code Aplikasi"
+                    className="w-24 h-24 rounded-xl border border-slate-200 dark:border-slate-700 bg-white p-1 shrink-0"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+        </main>
+
+        {/* 11: Bottom Navigation Bar 5-Slot Multi-Device (Home, 3 Menu Utama, Lainnya) */}
+        {!kioskMode && (
+          <nav className="no-print fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-t border-slate-200 dark:border-teal-500/30 px-2 pt-1.5 pb-[max(8px,env(safe-area-inset-bottom))]">
+            <div className="max-w-3xl mx-auto grid grid-cols-5 gap-1">
+              {[
+                {
+                  id: 'beranda',
+                  label: 'Home',
+                  icon: Home,
+                  cat: 'Navigasi Utama',
+                  desc: 'Beranda ringkasan sekolah, statistik, kalender 1 bulan & agenda terbaru.',
+                },
+                {
+                  id: 'jadwal',
+                  label: 'Jadwal',
+                  icon: LayoutGrid,
+                  cat: 'Navigasi Utama',
+                  desc: 'Generate jadwal otomatis anti-bentrok, drag-drop slot, deteksi guru kosong & cetak.',
+                },
+                {
+                  id: 'guru',
+                  label: 'Guru',
+                  icon: Users,
+                  cat: 'Navigasi Utama',
+                  desc: 'Kelola data guru, target JP, kelas diampu, import/export CSV & kirim WA.',
+                },
+                {
+                  id: 'kalender',
+                  label: 'Kalender',
+                  icon: Calendar,
+                  cat: 'Navigasi Utama',
+                  desc: 'Kalender 1 bulan interaktif & pengelola seluruh agenda atau pengumuman sekolah.',
+                },
+              ].map((item) => {
+                const Icon = item.icon;
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => {
+                      setActiveTab(item.id);
+                      setShowDrawer(false);
+                    }}
+                    data-tip-title={item.label}
+                    data-tip-cat={item.cat}
+                    data-tip-desc={item.desc}
+                    className={`min-h-[44px] flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl text-[11px] font-semibold transition ${
+                      active
+                        ? `${accent.pill} border`
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 mb-0.5" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+
+              {/* Slot ke-5: Lainnya (Drawer semua menu sisa) */}
+              <button
+                onClick={() => setShowDrawer((v) => !v)}
+                data-tip-title="Lainnya"
+                data-tip-cat="Drawer Menu"
+                data-tip-desc="Buka laci berisi Pengaturan Kop Sekolah, Petunjuk (Guide), Kiosk TV, dan Sakelar Tooltip."
+                className={`min-h-[44px] flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl text-[11px] font-semibold transition ${
+                  showDrawer || activeTab === 'deploy' || activeTab === 'guide'
+                    ? `${accent.pill} border`
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                }`}
+              >
+                <Menu className="w-4 h-4 mb-0.5" />
+                <span>Lainnya</span>
+              </button>
+            </div>
+          </nav>
+        )}
+
+        {/* Drawer Lainnya */}
+        {showDrawer && !kioskMode && (
+          <div
+            className="no-print fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center sm:justify-end p-0 sm:p-4"
+            onClick={() => setShowDrawer(false)}
+          >
+            <div
+              className="w-full sm:w-96 rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-5 space-y-3 shadow-2xl pb-[max(20px,env(safe-area-inset-bottom))]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+                <div>
+                  <h4 className="font-black text-sm">Menu Lainnya & Utilitas</h4>
+                  <p className="text-[11px] text-slate-500">
+                    JadwalPro v{APP_VERSION} • Build {APP_BUILD}
+                  </p>
+                </div>
+                <button
+                  onClick={() => setShowDrawer(false)}
+                  className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid gap-2">
+                <button
+                  onClick={() => navigateAndCloseDrawer('deploy')}
+                  data-tip-title="Pengaturan & Kop Sekolah"
+                  data-tip-cat="Menu Laci"
+                  data-tip-desc="Ubah identitas sekolah, logo, jam pelajaran & backup data JSON."
+                  className={`w-full flex items-center justify-between p-3 rounded-2xl text-xs font-bold border transition ${
+                    activeTab === 'deploy'
+                      ? `${accent.pill}`
+                      : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 hover:border-teal-500'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Settings className="w-4 h-4 text-teal-500" /> Pengaturan, Jam & Kop Sekolah
+                  </span>
+                  <span className="text-[10px] opacity-70">Buka</span>
+                </button>
+
+                <button
+                  onClick={() => navigateAndCloseDrawer('guide')}
+                  data-tip-title="Petunjuk & Panduan (Guide)"
+                  data-tip-cat="Menu Laci"
+                  data-tip-desc="Baca panduan lengkap cara menyusun jadwal, cetak kop surat, dan pintasan keyboard."
+                  className={`w-full flex items-center justify-between p-3 rounded-2xl text-xs font-bold border transition ${
+                    activeTab === 'guide'
+                      ? `${accent.pill}`
+                      : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 hover:border-teal-500'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <BookOpen className="w-4 h-4 text-sky-500" /> Petunjuk & Panduan Aplikasi
+                  </span>
+                  <span className="text-[10px] opacity-70">Guide</span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setActiveTab('jadwal');
+                    setKioskMode((k) => !k);
+                    setShowDrawer(false);
+                  }}
+                  data-tip-title="Mode Kiosk TV Sekolah"
+                  data-tip-cat="Menu Laci"
+                  data-tip-desc="Tampilkan jadwal dalam mode layar penuh bersih untuk monitor ruang guru."
+                  className="w-full flex items-center justify-between p-3 rounded-2xl text-xs font-bold bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 hover:border-teal-500 transition"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Maximize2 className="w-4 h-4 text-indigo-500" /> Mode Kiosk TV Layar Penuh
+                  </span>
+                  <span className="text-[10px] opacity-70">{kioskMode ? 'Aktif' : 'Nonaktif'}</span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setShowDrawer(false);
+                    setShowCmdPalette(true);
+                  }}
+                  data-tip-title="Command Palette (Ctrl+K)"
+                  data-tip-cat="Menu Laci"
+                  data-tip-desc="Buka jendela pencarian cepat menu, aksi, dan jadwal guru."
+                  className="w-full flex items-center justify-between p-3 rounded-2xl text-xs font-bold bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 hover:border-teal-500 transition"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Command className="w-4 h-4 text-purple-500" /> Pencarian Cepat
+                  </span>
+                  <kbd className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700">Ctrl+K</kbd>
+                </button>
+
+                <button
+                  onClick={() => setHoverTipsEnabled((v) => !v)}
+                  data-tip-title="Sakelar Petunjuk Hover Menu"
+                  data-tip-cat="Aksesibilitas"
+                  data-tip-desc="Aktifkan atau matikan kartu petunjuk melayang saat kursor diarahkan ke tombol menu."
+                  data-tip-hint="Pintasan: Alt + H"
+                  className="w-full flex items-center justify-between p-3 rounded-2xl text-xs font-bold bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 hover:border-teal-500 transition"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <HelpCircle className="w-4 h-4 text-amber-500" /> Petunjuk Hover Menu (Alt+H)
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                      hoverTipsEnabled
+                        ? 'bg-emerald-500/20 text-emerald-500'
+                        : 'bg-slate-300 dark:bg-slate-700 text-slate-500'
+                    }`}
+                  >
+                    {hoverTipsEnabled ? 'Aktif' : 'Nonaktif'}
+                  </span>
+                </button>
+
+                <button
+                  onClick={() => setDarkMode((d) => !d)}
+                  data-tip-title="Mode Gelap / Terang"
+                  data-tip-cat="Tema"
+                  data-tip-desc="Ganti tampilan aplikasi antara tema malam dan tema siang."
+                  className="w-full flex items-center justify-between p-3 rounded-2xl text-xs font-bold bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 hover:border-teal-500 transition"
+                >
+                  <span className="flex items-center gap-2.5">
+                    {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
+                    Tema Tampilan
+                  </span>
+                  <span className="text-[10px] font-bold">{darkMode ? 'Mode Gelap' : 'Mode Terang'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Floating Kiosk Exit Button */}
+        {kioskMode && (
+          <button
+            onClick={() => setKioskMode(false)}
+            className="no-print fixed bottom-4 right-4 z-50 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-slate-900/90 text-white text-xs font-bold border border-slate-700 shadow-xl"
+          >
+            <Minimize2 className="w-3.5 h-3.5" /> Keluar Mode Kiosk
+          </button>
+        )}
+
+        {/* Modal Broadcast WA */}
+        {showBroadcastWaModal && (
+          <div
+            className="no-print fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={() => setShowBroadcastWaModal(false)}
+          >
+            <div
+              className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-5 space-y-3"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="font-bold text-sm">Broadcast Jadwal ke WhatsApp Guru</h4>
+                  <p className="text-[11px] text-slate-500">
+                    Terkirim: {sentWaIds.length} / {teachers.length} guru
+                  </p>
+                </div>
+                <button onClick={() => setShowBroadcastWaModal(false)}>
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                {teachers.map((t) => {
+                  const hasWa = normalizeWa(t.wa).length >= 11;
+                  const isSent = sentWaIds.includes(t.id);
+                  return (
+                    <div
+                      key={t.id}
+                      className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold truncate flex items-center gap-1.5">
+                          {t.name}
+                          {isSent && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />}
+                        </p>
+                        <p className={`text-[10px] ${hasWa ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-500'}`}>
+                          {hasWa ? formatWaDisplay(t.wa) : 'No. WA belum diisi'}
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => handleSendTeacherWA(t)}
+                        className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-white ${
+                          isSent ? 'bg-slate-600 hover:bg-slate-700' : 'bg-emerald-600 hover:bg-emerald-700'
+                        }`}
+                      >
+                        <MessageCircle className="w-3 h-3" /> {isSent ? 'Terkirim' : 'Kirim WA'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Command Palette Modal */}
+        {showCmdPalette && (
+          <div
+            className="no-print fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start justify-center pt-20 p-4"
+            onClick={() => setShowCmdPalette(false)}
+          >
+            <div
+              className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-200 dark:border-slate-800">
+                <Search className="w-4 h-4 text-slate-400" />
+                <input
+                  autoFocus
+                  value={cmdQuery}
+                  onChange={(e) => setCmdQuery(e.target.value)}
+                  placeholder="Ketik perintah, menu, atau nama guru..."
+                  className="flex-1 bg-transparent outline-none text-sm"
+                />
+                <button onClick={() => setShowCmdPalette(false)}>
+                  <X className="w-4 h-4 text-slate-400" />
+                </button>
+              </div>
+              <div className="max-h-72 overflow-y-auto p-2 space-y-1">
+                {cmdActions.length === 0 ? (
+                  <p className="text-xs text-slate-400 text-center py-6">Tidak ada hasil ditemukan.</p>
+                ) : (
+                  cmdActions.map((item, idx) => (
+                    <button
+                      key={idx}
+                      onClick={() => {
+                        item.action();
+                        setShowCmdPalette(false);
+                        setCmdQuery('');
+                      }}
+                      className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 text-left"
+                    >
+                      <span>{item.label}</span>
+                      <span className="text-[10px] px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-500">
+                        {item.group}
+                      </span>
+                    </button>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Modal Edit Manual Slot + Slot Khusus Dinamis */}
+        {slotModal && (
+          <div
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={() => setSlotModal(null)}
+          >
+            <div
+              className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-5 space-y-3"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <h4 className="font-bold text-sm">
+                  {slotModal.className} • {slotModal.day} Jam {slotModal.period}
+                </h4>
+                <button onClick={() => setSlotModal(null)}>
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="space-y-2 max-h-80 overflow-y-auto pr-0.5">
+                <button
+                  onClick={() => handleSaveManualSlot('')}
+                  className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 transition"
+                >
+                  Kosongkan Slot
+                </button>
+
+                <div className="grid grid-cols-2 gap-1.5">
+                  {customSlots.map((slotName) => {
+                    const isDefault = DEFAULT_CUSTOM_SLOTS.includes(slotName);
+                    return (
+                      <div key={slotName} className="relative flex">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleSaveManualSlot('', { label: slotName, code: getSlotCode(slotName) })
+                          }
+                          className="w-full px-2.5 py-2 rounded-xl text-[11px] font-bold bg-purple-500/15 text-purple-600 dark:text-purple-300 border border-purple-500/30 hover:bg-purple-600 hover:text-white transition truncate"
+                        >
+                          + {slotName}
+                        </button>
+                        {!isDefault && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteCustomSlot(slotName);
+                            }}
+                            className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-600 text-white text-[10px] leading-none flex items-center justify-center shadow hover:bg-rose-700"
+                          >
+                            ×
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <form onSubmit={handleAddCustomSlot} className="flex gap-1.5 pt-0.5">
+                  <input
+                    type="text"
+                    value={newCustomSlotInput}
+                    onChange={(e) => setNewCustomSlotInput(e.target.value)}
+                    placeholder="Misal: P5, Literasi, Senam..."
+                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl text-[11px] bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:border-purple-500"
+                  />
+                  <button
+                    type="submit"
+                    className="shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-purple-600 hover:bg-purple-700 text-white transition"
+                  >
+                    + Tambah
+                  </button>
+                </form>
+
+                <div className="border-t border-slate-200 dark:border-slate-800 pt-2 space-y-1.5">
+                  {teachers.map((t) => {
+                    const conflictSlot = schedules.find(
+                      (s) =>
+                        s.day === slotModal.day &&
+                        s.period === slotModal.period &&
+                        s.teacherId === t.id &&
+                        s.className !== slotModal.className &&
+                        !s.isFixedEvent
+                    );
+                    return (
+                      <button
+                        key={t.id}
+                        onClick={() => handleSaveManualSlot(t.id)}
+                        className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold border transition ${
+                          slotModal.currentTeacherId === t.id
+                            ? 'bg-teal-600 text-white border-teal-600'
+                            : conflictSlot
+                            ? 'bg-rose-500/10 border-rose-500/50 text-rose-600 dark:text-rose-300'
+                            : 'bg-slate-50 dark:bg-slate-800 border-transparent hover:border-teal-500'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span>{t.name} ({t.subject})</span>
+                          {conflictSlot && (
+                            <span className="shrink-0 inline-flex items-center gap-1 text-[10px] font-bold text-rose-600 dark:text-rose-400">
+                              <AlertTriangle className="w-3 h-3" /> Bentrok {conflictSlot.className}
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Modal Salin Periode */}
+        {showCopyPeriodModal && (
+          <div
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={() => setShowCopyPeriodModal(false)}
+          >
+            <div
+              className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-5 space-y-3"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <h4 className="font-bold text-sm">Salin Jadwal dari Periode Lain</h4>
+                <button onClick={() => setShowCopyPeriodModal(false)}>
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="space-y-2 max-h-60 overflow-y-auto">
+                {Object.keys(schedulesByPeriod).filter(
+                  (k) => k !== periodKey && (schedulesByPeriod[k]?.length || 0) > 0
+                ).length === 0 ? (
+                  <p className="text-xs text-slate-500 text-center py-4">
+                    Belum ada jadwal di periode lain.
+                  </p>
+                ) : (
+                  Object.keys(schedulesByPeriod)
+                    .filter((k) => k !== periodKey && (schedulesByPeriod[k]?.length || 0) > 0)
+                    .map((k) => (
+                      <button
+                        key={k}
+                        onClick={() => handleCopyFromPeriod(k)}
+                        className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-teal-600 hover:text-white transition"
+                      >
+                        <span>{k.replace('|', ' - ')}</span>
+                        <span>{schedulesByPeriod[k].length} slot</span>
+                      </button>
+                    ))
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 7 & 8: Floating WhatsApp CTA + Gelembung Sapaan + Badge Lingkaran Merah Berkedip */}
+        {!kioskMode && (
+          <div className="no-print fixed bottom-[calc(78px+env(safe-area-inset-bottom))] right-4 z-40 flex flex-col items-end gap-2">
+            {showWaBubble && (
+              <div className="w-72 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
+                  <div>
+                    <span className="font-bold text-xs block">Info Agenda & Admin WA</span>
+                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
+                      {adminWaFormatted}
+                    </span>
+                  </div>
+                  <button onClick={() => setShowWaBubble(false)}>
+                    <X className="w-3.5 h-3.5 text-slate-400" />
+                  </button>
+                </div>
+
+                {agendas.length > 0 ? (
+                  <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                    {agendas.slice(0, 3).map((a) => (
+                      <div
+                        key={a.id}
+                        className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 text-[11px] border border-slate-200 dark:border-slate-700"
+                      >
+                        <div className="flex items-center justify-between text-[9px] text-slate-500">
+                          <span className="font-bold text-teal-500">{a.category || 'Agenda'}</span>
+                          <span>{a.date}</span>
+                        </div>
+                        <p className="font-semibold leading-snug">{a.title}</p>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-slate-500">
+                    Belum ada agenda aktif. Hubungi admin via WhatsApp jika butuh bantuan.
+                  </p>
+                )}
+
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    onClick={handleMarkAllAgendasRead}
+                    className="inline-flex items-center justify-center gap-1 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
+                  >
+                    <CheckCheck className="w-3.5 h-3.5 text-teal-500" /> Tandai Dibaca
+                  </button>
+                  <button
+                    onClick={handleShareAgendasWA}
+                    className="inline-flex items-center justify-center gap-1 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
+                  >
+                    <Share2 className="w-3.5 h-3.5 text-sky-500" /> Bagikan WA
+                  </button>
+                </div>
+
+                <a
+                  href={`https://wa.me/${normalizeWa(school.waNumber)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block w-full text-center py-2 rounded-xl text-xs font-bold bg-[#25d366] hover:bg-emerald-600 text-white transition"
+                >
+                  Chat Admin WhatsApp ({adminWaFormatted})
+                </a>
+              </div>
+            )}
+
+            <button
+              onClick={() => setShowWaBubble((v) => !v)}
+              data-tip-title="WhatsApp & Notifikasi Agenda"
+              data-tip-cat="Komunikasi"
+              data-tip-desc="Buka gelembung agenda terbaru, tandai dibaca, atau chat admin WhatsApp sekolah."
+              className="relative p-3.5 rounded-full bg-[#25d366] hover:bg-emerald-600 text-white shadow-xl transition"
+            >
+              <MessageCircle className="w-6 h-6" />
+              {unreadAgendas.length > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[22px] h-[22px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center border-2 border-white dark:border-slate-950 animate-pulse">
+                  {unreadAgendas.length}
+                </span>
+              )}
+            </button>
+          </div>
+        )}
+
+        {/* Toast Notification + Undo */}
+        {toast && (
+          <div className="no-print fixed top-16 right-4 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-xl shadow-xl text-xs font-bold bg-slate-900 text-white border border-slate-700">
+            {toast.type === 'error' ? (
+              <AlertTriangle className="w-4 h-4 text-rose-400" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+            )}
+            <span>{toast.msg}</span>
+            {toast.onUndo && (
+              <button
+                onClick={toast.onUndo}
+                className="inline-flex items-center gap-1 ml-1 px-2 py-1 rounded-lg bg-amber-500 text-slate-950 hover:bg-amber-400"
+              >
+                <Undo2 className="w-3 h-3" /> Urungkan
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,9 @@
+{
+  "name": "JadwalPro Anti-Bentrok SMPN 1 Gondang",
+  "short_name": "JadwalPro",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#071019",
+  "theme_color": "#0d9488",
+  "description": "Aplikasi penyusun jadwal pelajaran anti-bentrok untuk sekolah."
+}
