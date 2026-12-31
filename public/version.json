@@ -1,6 +1,6 @@
 {
   "name": "JadwalPro Anti-Bentrok",
-  "version": "2.3.0",
-  "build": "20261231-4",
-  "notes": "v2.3.0: Kartu Live 'Sekarang Mengajar Siapa?', Suara Bel Sekolah Otomatis (Mode Kiosk & Beranda), PIN Keamanan Mode Admin (4-6 digit), dan Cetak Kartu Mengajar Personal per Guru lengkap dengan QR Code."
+  "version": "2.4.0",
+  "build": "20261231-5",
+  "notes": "v2.4.0: Mode Guru Piket & Inval (+WA surat tugas), Pengumuman Suara Bel TTS Bahasa Indonesia, Modul Jadwal Ujian & Rotasi Pengawas Anti-Bentrok, dan Adapter Cloud Sync (Supabase REST opsional)."
 }

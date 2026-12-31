@@ -1,7 +1,7 @@
-const CACHE_VERSION = 'jadwalpro-v2.3.0-20261231-4';
+const CACHE_VERSION = 'jadwalpro-v2.4.0-20261231-5';
 const PRECACHE_URLS = [
   '/',
-  '/manifest.json?v=2.3.0',
+  '/manifest.json?v=2.4.0',
   '/favicon.svg',
   '/icons/icon-192.png',
   '/icons/icon-512.png',

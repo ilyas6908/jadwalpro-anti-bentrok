@@ -74,7 +74,10 @@ export default function GuideSection({ appVersion, appBuild, accent, onNavigate 
       title: '6. Kalender 1 Bulan, Notifikasi Lonceng & Pintasan Keyboard',
       badge: 'Produktivitas',
       steps: [
-        'Di Beranda tersedia panel Live "Sekarang Mengajar Siapa?" yang memantau jam KBM berjalan secara real-time sekaligus tombol Bel Sekolah Otomatis.',
+        'Di Beranda tersedia panel Live "Sekarang Mengajar Siapa?" yang memantau jam KBM berjalan secara real-time sekaligus tombol Bel Sekolah Otomatis & Suara Pengumuman TTS Bahasa Indonesia.',
+        'Buka laci Lainnya → Guru Piket & Tugas Inval untuk menunjuk guru pengganti saat ada guru izin/berhalangan dan langsung kirim surat tugas ke WhatsApp.',
+        'Buka laci Lainnya → Jadwal Ujian & Pengawas untuk mengatur jadwal PTS/PAS/ASAS dan mengacak pengawas ruang ujian anti-bentrok.',
+        'Di tab Pengaturan tersedia opsi Cloud Sync Sekolah (Supabase REST opsional) jika ingin menyinkronkan data lintas perangkat admin.',
         'Kalender 1 bulan interaktif tampil langsung di bawah kartu statistik Beranda; klik tanggal untuk melihat/menambah agenda (Admin) atau membaca detail (Publik).',
         'Agenda baru menyalakan badge merah berkedip pada Gelembung WA dan Lonceng Topbar.',
         'Pintasan: Ctrl + K (Pencarian Cepat), Alt + H (Hidup/Matikan Tooltip Hover Menu), dan sakelar Mode Gelap/Terang.',

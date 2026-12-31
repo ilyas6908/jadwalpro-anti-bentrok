@@ -15,6 +15,8 @@ export default function LiveNowCard({
   classes,
   bellEnabled,
   onToggleBell,
+  ttsEnabled,
+  onToggleTts,
   onTestBell,
   accent,
 }) {
@@ -148,6 +150,20 @@ export default function LiveNowCard({
           >
             {bellEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
             Bel: {bellEnabled ? 'ON' : 'OFF'}
+          </button>
+          <button
+            type="button"
+            onClick={onToggleTts}
+            data-tip-title={ttsEnabled ? 'Matikan Suara Pengumuman TTS' : 'Aktifkan Suara Pengumuman TTS'}
+            data-tip-cat="Bel Sekolah"
+            data-tip-desc="Membacakan pengumuman pergantian jam dalam Bahasa Indonesia setelah nada bel berbunyi."
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition ${
+              ttsEnabled
+                ? 'bg-sky-600 text-white border-sky-600'
+                : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
+            }`}
+          >
+            TTS: {ttsEnabled ? 'ON' : 'OFF'}
           </button>
           <button
             type="button"

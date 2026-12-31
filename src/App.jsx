@@ -52,13 +52,25 @@ import {
   VolumeX,
   BellRing,
   IdCard,
+  UserCheck,
+  ClipboardCheck,
+  Cloud,
+  CloudUpload,
+  CloudDownload,
 } from 'lucide-react';
 import HoverTooltipEngine from './components/HoverTooltipEngine.jsx';
 import CalendarAgendaCard from './components/CalendarAgendaCard.jsx';
 import GuideSection from './components/GuideSection.jsx';
 import LiveNowCard from './components/LiveNowCard.jsx';
+import ExamSchedulePanel from './components/ExamSchedulePanel.jsx';
+import PiketInvalPanel from './components/PiketInvalPanel.jsx';
 import { exportScheduleToExcel } from './utils/excelExport.js';
 import { playSchoolBell, parseTimeRange } from './utils/bellAudio.js';
+import {
+  SUPABASE_SQL_SNIPPET,
+  pushStateToSupabase,
+  pullStateFromSupabase,
+} from './utils/cloudSync.js';
 import {
   APP_VERSION,
   APP_BUILD,
@@ -254,10 +266,40 @@ export default function App() {
   const [printAllMode, setPrintAllMode] = useState(false);
   const [printTeacherCardTarget, setPrintTeacherCardTarget] = useState('');
   const [bellEnabled, setBellEnabled] = useState(() => loadLS('jp_bell_enabled', false));
+  const [ttsEnabled, setTtsEnabled] = useState(() => loadLS('jp_tts_enabled', true));
   const bellLastFiredRef = useRef('');
   const [adminPin, setAdminPin] = useState(() => loadLS('jp_admin_pin', ''));
   const [showPinModal, setShowPinModal] = useState(false);
   const [pinInput, setPinInput] = useState('');
+  const [invalLogs, setInvalLogs] = useState(() => loadLS('jp_inval_logs', []));
+  const [examConfig, setExamConfig] = useState(() =>
+    loadLS('jp_exam_config', {
+      title: 'ASAS Ganjil 2026/2027',
+      days: [
+        {
+          id: 'ex1',
+          label: 'Senin, 7 Des 2026',
+          sessions: [
+            { num: 1, time: '07:30 - 09:00', subject: 'Bahasa Indonesia' },
+            { num: 2, time: '09:30 - 11:00', subject: 'Pendidikan Agama' },
+          ],
+        },
+        {
+          id: 'ex2',
+          label: 'Selasa, 8 Des 2026',
+          sessions: [
+            { num: 1, time: '07:30 - 09:00', subject: 'Matematika' },
+            { num: 2, time: '09:30 - 11:00', subject: 'IPA' },
+          ],
+        },
+      ],
+    })
+  );
+  const [examAssignments, setExamAssignments] = useState(() => loadLS('jp_exam_assignments', {}));
+  const [cloudCfg, setCloudCfg] = useState(() =>
+    loadLS('jp_cloud_cfg', { supabaseUrl: '', anonKey: '', roomKey: 'smpn1-gondang', lastSync: '' })
+  );
+  const [cloudBusy, setCloudBusy] = useState(false);
 
   // Teacher Form
   const [editingTeacherId, setEditingTeacherId] = useState(null);
@@ -390,7 +432,12 @@ export default function App() {
         const r = parseTimeRange(periodTimes[p]);
         if (r && r.startStr === hhmm) {
           bellLastFiredRef.current = minuteKey;
-          playSchoolBell('lesson');
+          playSchoolBell(
+            'lesson',
+            ttsEnabled
+              ? `Perhatian, saatnya memasuki jam pelajaran ke ${p}. Bapak Ibu guru dipersilakan menuju ruang kelas.`
+              : ''
+          );
           showToast(`Bel Otomatis: Masuk Jam Ke-${p} (${hhmm})`, 'info');
           return;
         }
@@ -398,7 +445,10 @@ export default function App() {
           const br = parseTimeRange(breakAfter[p]);
           if (br && br.startStr === hhmm) {
             bellLastFiredRef.current = minuteKey;
-            playSchoolBell('break');
+            playSchoolBell(
+              'break',
+              ttsEnabled ? 'Perhatian, waktu istirahat telah tiba. Selamat beristirahat.' : ''
+            );
             showToast(`Bel Otomatis: ${breakAfter[p]}`, 'info');
             return;
           }
@@ -408,7 +458,7 @@ export default function App() {
     checkBell();
     const timer = setInterval(checkBell, 15000);
     return () => clearInterval(timer);
-  }, [bellEnabled, activeDays, fridayMaxPeriod, periodTimes, breakAfter]);
+  }, [bellEnabled, ttsEnabled, activeDays, fridayMaxPeriod, periodTimes, breakAfter]);
   // Typing Effect
   const [phraseIdx, setPhraseIdx] = useState(0);
   const [typedText, setTypedText] = useState('');
@@ -438,7 +488,12 @@ export default function App() {
       localStorage.setItem('jp_accent', JSON.stringify(accentKey));
       localStorage.setItem('jp_hover_tips', JSON.stringify(hoverTipsEnabled));
       localStorage.setItem('jp_bell_enabled', JSON.stringify(bellEnabled));
+      localStorage.setItem('jp_tts_enabled', JSON.stringify(ttsEnabled));
       localStorage.setItem('jp_admin_pin', JSON.stringify(adminPin));
+      localStorage.setItem('jp_inval_logs', JSON.stringify(invalLogs));
+      localStorage.setItem('jp_exam_config', JSON.stringify(examConfig));
+      localStorage.setItem('jp_exam_assignments', JSON.stringify(examAssignments));
+      localStorage.setItem('jp_cloud_cfg', JSON.stringify(cloudCfg));
       localStorage.setItem('jp_role_mode', JSON.stringify(userRole));
       localStorage.setItem('jp_school', JSON.stringify(school));
       localStorage.setItem('jp_classes', JSON.stringify(classes));
@@ -465,7 +520,12 @@ export default function App() {
     accentKey,
     hoverTipsEnabled,
     bellEnabled,
+    ttsEnabled,
     adminPin,
+    invalLogs,
+    examConfig,
+    examAssignments,
+    cloudCfg,
     userRole,
     school,
     classes,
@@ -659,6 +719,67 @@ export default function App() {
     setPrintAllMode(false);
     setPrintTeacherCardTarget(targetId);
     setTimeout(() => window.print(), 180);
+  };
+
+  const handleCloudPush = async () => {
+    setCloudBusy(true);
+    try {
+      await pushStateToSupabase({
+        supabaseUrl: cloudCfg.supabaseUrl,
+        anonKey: cloudCfg.anonKey,
+        roomKey: cloudCfg.roomKey,
+        payload: {
+          school,
+          classes,
+          teachers,
+          schedulesByPeriod,
+          agendas,
+          timeConfig,
+          periodTimes,
+          breakAfter,
+          customSlots,
+          examConfig,
+          examAssignments,
+          invalLogs,
+        },
+      });
+      setCloudCfg((c) => ({ ...c, lastSync: new Date().toLocaleString('id-ID') }));
+      showToast('Data sekolah berhasil disinkronkan ke Cloud!', 'success');
+    } catch (err) {
+      showToast(err.message || 'Gagal sinkronisasi ke Cloud.', 'error');
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handleCloudPull = async () => {
+    setCloudBusy(true);
+    try {
+      const row = await pullStateFromSupabase({
+        supabaseUrl: cloudCfg.supabaseUrl,
+        anonKey: cloudCfg.anonKey,
+        roomKey: cloudCfg.roomKey,
+      });
+      const p = row.payload;
+      if (p.school) setSchool(p.school);
+      if (Array.isArray(p.classes)) setClasses(p.classes);
+      if (Array.isArray(p.teachers)) setTeachers(p.teachers);
+      if (p.schedulesByPeriod) setSchedulesByPeriod(p.schedulesByPeriod);
+      if (Array.isArray(p.agendas)) setAgendas(p.agendas);
+      if (p.timeConfig) setTimeConfig(p.timeConfig);
+      if (p.periodTimes) setPeriodTimes(p.periodTimes);
+      if (p.breakAfter) setBreakAfter(p.breakAfter);
+      if (Array.isArray(p.customSlots)) setCustomSlots(p.customSlots);
+      if (p.examConfig) setExamConfig(p.examConfig);
+      if (p.examAssignments) setExamAssignments(p.examAssignments);
+      if (Array.isArray(p.invalLogs)) setInvalLogs(p.invalLogs);
+      setCloudCfg((c) => ({ ...c, lastSync: new Date().toLocaleString('id-ID') }));
+      showToast('Data terbaru berhasil ditarik dari Cloud!', 'success');
+    } catch (err) {
+      showToast(err.message || 'Gagal menarik data dari Cloud.', 'error');
+    } finally {
+      setCloudBusy(false);
+    }
   };
 
   const handleCopyShareLink = async (useSnapshot = true) => {
@@ -1394,6 +1515,8 @@ export default function App() {
   const cmdActions = [
     { label: 'Buka Beranda', group: 'Navigasi', action: () => setActiveTab('beranda') },
     { label: 'Buka Jadwal Pelajaran', group: 'Navigasi', action: () => setActiveTab('jadwal') },
+    { label: 'Buka Guru Piket & Inval', group: 'Navigasi', action: () => setActiveTab('piket') },
+    { label: 'Buka Jadwal Ujian & Pengawas', group: 'Navigasi', action: () => setActiveTab('ujian') },
     { label: 'Buka Data Guru', group: 'Navigasi', action: () => setActiveTab('guru') },
     { label: 'Buka Kalender & Agenda', group: 'Navigasi', action: () => setActiveTab('kalender') },
     ...(!isPublicMode
@@ -1709,9 +1832,22 @@ export default function App() {
                     return next;
                   });
                 }}
+                ttsEnabled={ttsEnabled}
+                onToggleTts={() => {
+                  setTtsEnabled((t) => {
+                    const next = !t;
+                    showToast(`Suara Pengumuman TTS: ${next ? 'Aktif' : 'Nonaktif'}`, 'info');
+                    return next;
+                  });
+                }}
                 onTestBell={() => {
-                  playSchoolBell('lesson');
-                  showToast('Memutar nada uji bel sekolah...', 'info');
+                  playSchoolBell(
+                    'lesson',
+                    ttsEnabled
+                      ? 'Perhatian, ini adalah uji coba suara bel otomatis dan pengumuman JadwalPro.'
+                      : ''
+                  );
+                  showToast('Memutar nada uji bel & suara pengumuman...', 'info');
                 }}
                 accent={accent}
               />
@@ -2994,6 +3130,40 @@ export default function App() {
             </div>
           )}
 
+          {/* TAB PIKET & INVAL */}
+          {activeTab === 'piket' && (
+            <PiketInvalPanel
+              school={school}
+              activeDays={activeDays}
+              teachers={teachers}
+              schedules={schedules}
+              periodTimes={periodTimes}
+              invalLogs={invalLogs}
+              setInvalLogs={setInvalLogs}
+              isPublicMode={isPublicMode}
+              accent={accent}
+              showToast={showToast}
+            />
+          )}
+
+          {/* TAB JADWAL UJIAN & PENGAWAS */}
+          {activeTab === 'ujian' && (
+            <ExamSchedulePanel
+              school={school}
+              classes={classes}
+              teachers={teachers}
+              examConfig={examConfig}
+              setExamConfig={setExamConfig}
+              examAssignments={examAssignments}
+              setExamAssignments={setExamAssignments}
+              isPublicMode={isPublicMode}
+              accent={accent}
+              renderLetterhead={renderLetterhead}
+              renderSignatureBlock={renderSignatureBlock}
+              showToast={showToast}
+            />
+          )}
+
           {/* TAB KALENDER */}
           {activeTab === 'kalender' && (
             <CalendarAgendaCard
@@ -3367,6 +3537,76 @@ export default function App() {
                     )}
                   </div>
                 </div>
+
+                {/* Sinkronisasi Cloud Opsional (Supabase REST) */}
+                <div className="rounded-2xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-bold text-sm flex items-center gap-2">
+                      <Cloud className={`w-4 h-4 ${accent.text}`} /> Cloud Sync Sekolah (Opsional)
+                    </h3>
+                    <span className="text-[10px] text-slate-500">
+                      {cloudCfg.lastSync ? `Sync: ${cloudCfg.lastSync}` : 'Mode Lokal'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    Hubungkan proyek Supabase Anda sendiri untuk sinkronisasi data antar perangkat admin. Kredensial hanya tersimpan di browser ini.
+                  </p>
+                  <div className="space-y-2 text-xs">
+                    <input
+                      placeholder="Supabase Project URL (https://xxx.supabase.co)"
+                      value={cloudCfg.supabaseUrl}
+                      onChange={(e) => setCloudCfg((c) => ({ ...c, supabaseUrl: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="password"
+                        placeholder="Supabase Anon Key"
+                        value={cloudCfg.anonKey}
+                        onChange={(e) => setCloudCfg((c) => ({ ...c, anonKey: e.target.value }))}
+                        className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                      />
+                      <input
+                        placeholder="Kode Sekolah (room_key)"
+                        value={cloudCfg.roomKey}
+                        onChange={(e) => setCloudCfg((c) => ({ ...c, roomKey: e.target.value }))}
+                        className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={cloudBusy}
+                      onClick={handleCloudPush}
+                      className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-white disabled:opacity-50 ${accent.btn}`}
+                    >
+                      <CloudUpload className="w-3.5 h-3.5" /> Push ke Cloud
+                    </button>
+                    <button
+                      type="button"
+                      disabled={cloudBusy}
+                      onClick={handleCloudPull}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50"
+                    >
+                      <CloudDownload className="w-3.5 h-3.5" /> Tarik dari Cloud
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(SUPABASE_SQL_SNIPPET);
+                          showToast('SQL tabel jadwalpro_state disalin!', 'success');
+                        } catch {
+                          showToast('Gagal menyalin SQL.', 'error');
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800"
+                    >
+                      <Copy className="w-3.5 h-3.5" /> Salin SQL Tabel
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           )}
@@ -3436,7 +3676,7 @@ export default function App() {
                 data-tip-cat="Drawer Menu"
                 data-tip-desc="Buka laci berisi Pengaturan Kop, Petunjuk (Guide), Bagikan Link/QR, dan Sakelar Tooltip."
                 className={`min-h-[44px] flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl text-[11px] font-semibold transition ${
-                  showDrawer || activeTab === 'deploy' || activeTab === 'guide'
+                  showDrawer || activeTab === 'deploy' || activeTab === 'guide' || activeTab === 'piket' || activeTab === 'ujian'
                     ? `${accent.pill} border`
                     : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
@@ -3474,6 +3714,40 @@ export default function App() {
               </div>
 
               <div className="grid gap-2">
+                <button
+                  onClick={() => navigateAndCloseDrawer('piket')}
+                  data-tip-title="Mode Guru Piket & Inval"
+                  data-tip-cat="Menu Laci"
+                  data-tip-desc="Catat guru izin, tunjuk guru pengganti yang sedang kosong & kirim surat tugas WA."
+                  className={`w-full flex items-center justify-between p-3 rounded-2xl text-xs font-bold border transition ${
+                    activeTab === 'piket'
+                      ? `${accent.pill}`
+                      : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 hover:border-teal-500'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <UserCheck className="w-4 h-4 text-emerald-500" /> Guru Piket & Tugas Inval
+                  </span>
+                  <span className="text-[10px] opacity-70">Buka</span>
+                </button>
+
+                <button
+                  onClick={() => navigateAndCloseDrawer('ujian')}
+                  data-tip-title="Jadwal Ujian & Pengawas"
+                  data-tip-cat="Menu Laci"
+                  data-tip-desc="Susun jadwal PTS/PAS/ASAS dan rotasi pengawas ruang anti-bentrok."
+                  className={`w-full flex items-center justify-between p-3 rounded-2xl text-xs font-bold border transition ${
+                    activeTab === 'ujian'
+                      ? `${accent.pill}`
+                      : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 hover:border-teal-500'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <ClipboardCheck className="w-4 h-4 text-purple-500" /> Jadwal Ujian & Pengawas
+                  </span>
+                  <span className="text-[10px] opacity-70">Buka</span>
+                </button>
+
                 {!isPublicMode && (
                   <button
                     onClick={() => navigateAndCloseDrawer('deploy')}
@@ -3763,8 +4037,13 @@ export default function App() {
             </button>
             <button
               onClick={() => {
-                playSchoolBell('lesson');
-                showToast('Tes bel sekolah diputar.', 'info');
+                playSchoolBell(
+                  'lesson',
+                  ttsEnabled
+                    ? 'Perhatian, ini adalah uji coba bel sekolah dan suara pengumuman.'
+                    : ''
+                );
+                showToast('Tes bel & suara pengumuman diputar.', 'info');
               }}
               className="inline-flex items-center gap-1 px-3 py-2 rounded-full bg-amber-500 text-slate-950 text-xs font-bold shadow-xl"
             >

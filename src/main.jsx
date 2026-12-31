@@ -5,7 +5,7 @@ import './index.css';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js?v=2.3.0').catch(() => {});
+    navigator.serviceWorker.register('/sw.js?v=2.4.0').catch(() => {});
   });
 }
 
