@@ -23,7 +23,7 @@ export default function GuideSection({ appVersion, appBuild, accent, onNavigate 
       badge: 'Langkah Inti',
       steps: [
         'Buka tab Guru → isi nama guru, mapel, kode singkat, No. WA (+628...), target JP/minggu, batas JP/hari, ruangan khusus (jika ada), serta kelas yang diampu.',
-        'Atau gunakan Import CSV lewat template resmi untuk memasukkan puluhan guru sekaligus.',
+        'Atau gunakan Template Excel (.xlsx) / Import Excel langsung dari file Dapodik/Kurikulum maupun Import CSV untuk memasukkan puluhan guru sekaligus.',
         'Masuk ke tab Jadwal → pilih Semester, Jumlah Hari (5 atau 6 hari), batas jam Jumat, serta centang Kunci Upacara/Pramuka bila perlu.',
         'Klik Generate untuk menyusun jadwal seluruh rombel tanpa bentrok guru maupun ruangan secara otomatis.',
       ],
@@ -43,7 +43,8 @@ export default function GuideSection({ appVersion, appBuild, accent, onNavigate 
       title: '3. Ekspor Excel (.xlsx) 3-Sheet & Cetak Kop Surat Resmi',
       badge: 'Ekspor & Cetak',
       steps: [
-        'Klik tombol Excel (.xlsx) di tab Jadwal untuk mengunduh workbook 3 sheet sekaligus: Jadwal Per Kelas, Matriks Induk, dan Rekap JP Guru.',
+        'Klik tombol Excel (.xlsx) di tab Jadwal untuk mengunduh workbook 3 sheet sekaligus, serta tombol Rekap Kelebihan JP (.xlsx) di tab Guru atau Piket untuk laporan kelebihan/kekurangan JP & log inval bulanan.',
+        'Klik tombol Analitik di tab Jadwal untuk melihat Heatmap Kepadatan Jadwal dan deteksi otomatis jam kosong tengah kelas maupun jeda panjang guru.',
         'Gunakan Cetak Kartu Guru (di tab Jadwal atau kartu tiap guru) untuk mencetak kartu tugas mengajar personal lengkap dengan QR Code tautan pribadi & tanda tangan Kepala Sekolah.',
         'Di menu Lainnya → Pengaturan & Kop Sekolah, unggah Logo Kabupaten & Sekolah, atur PIN keamanan Admin (4–6 digit), lalu cetak per kelas atau Cetak Semua Kelas.',
         'Aktifkan Mode Kiosk untuk tampilan TV informasi ruang guru lengkap dengan sakelar Bel Sekolah Otomatis berbasis Web Audio.',
@@ -77,7 +78,7 @@ export default function GuideSection({ appVersion, appBuild, accent, onNavigate 
         'Di Beranda tersedia panel Live "Sekarang Mengajar Siapa?" yang memantau jam KBM berjalan secara real-time sekaligus tombol Bel Sekolah Otomatis & Suara Pengumuman TTS Bahasa Indonesia.',
         'Buka laci Lainnya → Guru Piket & Tugas Inval untuk menunjuk guru pengganti saat ada guru izin/berhalangan dan langsung kirim surat tugas ke WhatsApp.',
         'Buka laci Lainnya → Jadwal Ujian & Pengawas untuk mengatur jadwal PTS/PAS/ASAS dan mengacak pengawas ruang ujian anti-bentrok.',
-        'Di tab Pengaturan tersedia opsi Cloud Sync Sekolah (Supabase REST opsional) jika ingin menyinkronkan data lintas perangkat admin.',
+        'Di tab Pengaturan tersedia kustomisasi teks pengumuman bel TTS ({jam} / {label}), unggah audio bel/lagu MP3 lokal (maks. 1 MB), serta opsi Cloud Sync Sekolah (Supabase REST opsional).',
         'Kalender 1 bulan interaktif tampil langsung di bawah kartu statistik Beranda; klik tanggal untuk melihat/menambah agenda (Admin) atau membaca detail (Publik).',
         'Agenda baru menyalakan badge merah berkedip pada Gelembung WA dan Lonceng Topbar.',
         'Pintasan: Ctrl + K (Pencarian Cepat), Alt + H (Hidup/Matikan Tooltip Hover Menu), dan sakelar Mode Gelap/Terang.',

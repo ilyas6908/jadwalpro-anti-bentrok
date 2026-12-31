@@ -64,7 +64,13 @@ import GuideSection from './components/GuideSection.jsx';
 import LiveNowCard from './components/LiveNowCard.jsx';
 import ExamSchedulePanel from './components/ExamSchedulePanel.jsx';
 import PiketInvalPanel from './components/PiketInvalPanel.jsx';
-import { exportScheduleToExcel } from './utils/excelExport.js';
+import ScheduleAnalyticsPanel from './components/ScheduleAnalyticsPanel.jsx';
+import {
+  exportScheduleToExcel,
+  downloadExcelTeacherTemplate,
+  parseTeachersFromExcel,
+  exportMonthlyReportToExcel,
+} from './utils/excelExport.js';
 import { playSchoolBell, parseTimeRange } from './utils/bellAudio.js';
 import {
   SUPABASE_SQL_SNIPPET,
@@ -267,6 +273,14 @@ export default function App() {
   const [printTeacherCardTarget, setPrintTeacherCardTarget] = useState('');
   const [bellEnabled, setBellEnabled] = useState(() => loadLS('jp_bell_enabled', false));
   const [ttsEnabled, setTtsEnabled] = useState(() => loadLS('jp_tts_enabled', true));
+  const [bellConfig, setBellConfig] = useState(() =>
+    loadLS('jp_bell_cfg', {
+      lessonText: 'Perhatian, saatnya memasuki jam pelajaran ke {jam}. Bapak Ibu guru dipersilakan menuju ruang kelas.',
+      breakText: 'Perhatian, {label} telah tiba. Selamat beristirahat.',
+      customAudioUrl: '',
+    })
+  );
+  const [showAnalytics, setShowAnalytics] = useState(false);
   const bellLastFiredRef = useRef('');
   const [adminPin, setAdminPin] = useState(() => loadLS('jp_admin_pin', ''));
   const [showPinModal, setShowPinModal] = useState(false);
@@ -432,12 +446,11 @@ export default function App() {
         const r = parseTimeRange(periodTimes[p]);
         if (r && r.startStr === hhmm) {
           bellLastFiredRef.current = minuteKey;
-          playSchoolBell(
-            'lesson',
-            ttsEnabled
-              ? `Perhatian, saatnya memasuki jam pelajaran ke ${p}. Bapak Ibu guru dipersilakan menuju ruang kelas.`
-              : ''
+          const msg = (bellConfig.lessonText || 'Saatnya memasuki jam pelajaran ke {jam}.').replace(
+            /\{jam\}/gi,
+            String(p)
           );
+          playSchoolBell('lesson', ttsEnabled ? msg : '', bellConfig.customAudioUrl);
           showToast(`Bel Otomatis: Masuk Jam Ke-${p} (${hhmm})`, 'info');
           return;
         }
@@ -445,10 +458,11 @@ export default function App() {
           const br = parseTimeRange(breakAfter[p]);
           if (br && br.startStr === hhmm) {
             bellLastFiredRef.current = minuteKey;
-            playSchoolBell(
-              'break',
-              ttsEnabled ? 'Perhatian, waktu istirahat telah tiba. Selamat beristirahat.' : ''
+            const msg = (bellConfig.breakText || 'Waktu istirahat telah tiba.').replace(
+              /\{label\}/gi,
+              breakAfter[p]
             );
+            playSchoolBell('break', ttsEnabled ? msg : '', bellConfig.customAudioUrl);
             showToast(`Bel Otomatis: ${breakAfter[p]}`, 'info');
             return;
           }
@@ -458,7 +472,7 @@ export default function App() {
     checkBell();
     const timer = setInterval(checkBell, 15000);
     return () => clearInterval(timer);
-  }, [bellEnabled, ttsEnabled, activeDays, fridayMaxPeriod, periodTimes, breakAfter]);
+  }, [bellEnabled, ttsEnabled, bellConfig, activeDays, fridayMaxPeriod, periodTimes, breakAfter]);
   // Typing Effect
   const [phraseIdx, setPhraseIdx] = useState(0);
   const [typedText, setTypedText] = useState('');
@@ -489,6 +503,7 @@ export default function App() {
       localStorage.setItem('jp_hover_tips', JSON.stringify(hoverTipsEnabled));
       localStorage.setItem('jp_bell_enabled', JSON.stringify(bellEnabled));
       localStorage.setItem('jp_tts_enabled', JSON.stringify(ttsEnabled));
+      localStorage.setItem('jp_bell_cfg', JSON.stringify(bellConfig));
       localStorage.setItem('jp_admin_pin', JSON.stringify(adminPin));
       localStorage.setItem('jp_inval_logs', JSON.stringify(invalLogs));
       localStorage.setItem('jp_exam_config', JSON.stringify(examConfig));
@@ -521,6 +536,7 @@ export default function App() {
     hoverTipsEnabled,
     bellEnabled,
     ttsEnabled,
+    bellConfig,
     adminPin,
     invalLogs,
     examConfig,
@@ -712,6 +728,59 @@ export default function App() {
     } else {
       showToast('PIN Admin tidak sesuai.', 'error');
     }
+  };
+
+  const handleExportMonthlyReport = () => {
+    try {
+      exportMonthlyReportToExcel({
+        school,
+        schoolYear,
+        semester,
+        teachers,
+        teacherJpMap,
+        invalLogs,
+      });
+      showToast('Laporan Kelebihan JP & Piket (.xlsx) diunduh!', 'success');
+    } catch {
+      showToast('Gagal mengekspor laporan Excel.', 'error');
+    }
+  };
+
+  const handleImportExcel = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const imported = await parseTeachersFromExcel(file);
+      if (imported.length === 0) {
+        showToast('Tidak ada data guru valid di file Excel.', 'error');
+      } else {
+        setTeachers((prev) => [...prev, ...imported]);
+        showToast(`${imported.length} guru berhasil diimpor dari Excel (.xlsx)!`, 'success');
+      }
+    } catch {
+      showToast('Gagal membaca file Excel (.xlsx / .xls).', 'error');
+    }
+    e.target.value = '';
+  };
+
+  const handleCustomBellAudioUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('audio/')) {
+      e.target.value = '';
+      return showToast('File harus berupa audio (MP3/WAV/OGG).', 'error');
+    }
+    if (file.size > 1024 * 1024) {
+      e.target.value = '';
+      return showToast('Ukuran audio maksimal 1 MB agar tersimpan ringan.', 'error');
+    }
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      setBellConfig((c) => ({ ...c, customAudioUrl: String(ev.target.result || '') }));
+      showToast('Audio bel / lagu pagi berhasil diunggah!', 'success');
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
   };
 
   const handleOpenPrintTeacherCard = (targetId) => {
@@ -1841,13 +1910,12 @@ export default function App() {
                   });
                 }}
                 onTestBell={() => {
-                  playSchoolBell(
-                    'lesson',
-                    ttsEnabled
-                      ? 'Perhatian, ini adalah uji coba suara bel otomatis dan pengumuman JadwalPro.'
-                      : ''
+                  const testMsg = (bellConfig.lessonText || 'Uji coba bel dan pengumuman.').replace(
+                    /\{jam\}/gi,
+                    '1'
                   );
-                  showToast('Memutar nada uji bel & suara pengumuman...', 'info');
+                  playSchoolBell('lesson', ttsEnabled ? testMsg : '', bellConfig.customAudioUrl);
+                  showToast('Memutar nada bel & suara pengumuman...', 'info');
                 }}
                 accent={accent}
               />
@@ -2184,6 +2252,19 @@ export default function App() {
                     <Send className="w-3.5 h-3.5" /> Broadcast WA
                   </button>
                   <button
+                    onClick={() => setShowAnalytics((v) => !v)}
+                    data-tip-title="Analitik Heatmap & Gap Guru"
+                    data-tip-cat="Analitik"
+                    data-tip-desc="Tampilkan peta kepadatan jadwal serta deteksi jam kosong di tengah kelas atau jeda panjang guru."
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition ${
+                      showAnalytics
+                        ? 'bg-orange-600 text-white'
+                        : 'bg-orange-500/15 text-orange-600 dark:text-orange-300 border border-orange-500/30 hover:bg-orange-600 hover:text-white'
+                    }`}
+                  >
+                    <BarChart3 className="w-3.5 h-3.5" /> Analitik
+                  </button>
+                  <button
                     onClick={() => setKioskMode((k) => !k)}
                     data-tip-title="Mode Kiosk Layar Penuh"
                     data-tip-cat="Tampilan"
@@ -2328,6 +2409,18 @@ export default function App() {
                   )}
                 </div>
               </div>
+
+              {/* Analitik Heatmap Kepadatan & Deteksi Gap */}
+              {showAnalytics && (
+                <ScheduleAnalyticsPanel
+                  activeDays={activeDays}
+                  fridayMaxPeriod={fridayMaxPeriod}
+                  classes={classes}
+                  teachers={teachers}
+                  schedules={schedules}
+                  accent={accent}
+                />
+              )}
 
               {/* Tabel Jadwal */}
               {!printAllMode && !printTeacherCardTarget && (
@@ -2990,6 +3083,24 @@ export default function App() {
                   {!isPublicMode && (
                     <>
                       <button
+                        onClick={downloadExcelTeacherTemplate}
+                        data-tip-title="Unduh Template Excel (.xlsx)"
+                        data-tip-cat="Excel"
+                        data-tip-desc="Mengunduh template Excel (.xlsx) untuk impor data guru Dapodik / Kurikulum."
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30"
+                      >
+                        <FileSpreadsheet className="w-3.5 h-3.5" /> Template Excel
+                      </button>
+                      <label
+                        data-tip-title="Import Data Guru (Excel .xlsx)"
+                        data-tip-cat="Excel"
+                        data-tip-desc="Impor langsung data guru dari file Excel (.xlsx / .xls)."
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-600 text-white cursor-pointer hover:bg-emerald-700"
+                      >
+                        <Upload className="w-3.5 h-3.5" /> Import Excel
+                        <input type="file" accept=".xlsx,.xls" onChange={handleImportExcel} className="hidden" />
+                      </label>
+                      <button
                         onClick={handleDownloadCsvTemplate}
                         data-tip-title="Unduh Template CSV"
                         data-tip-cat="CSV"
@@ -3009,6 +3120,15 @@ export default function App() {
                       </label>
                     </>
                   )}
+                  <button
+                    onClick={handleExportMonthlyReport}
+                    data-tip-title="Laporan Kelebihan JP & Piket (.xlsx)"
+                    data-tip-cat="Laporan"
+                    data-tip-desc="Mengekspor rekap kelebihan/kekurangan JP tiap guru beserta log piket & inval ke Excel."
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-amber-600 text-white hover:bg-amber-700"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" /> Rekap Kelebihan JP (.xlsx)
+                  </button>
                   <button
                     onClick={handleExportRekapJpCsv}
                     data-tip-title="Unduh Rekap JP (CSV)"
@@ -3140,6 +3260,7 @@ export default function App() {
               periodTimes={periodTimes}
               invalLogs={invalLogs}
               setInvalLogs={setInvalLogs}
+              onExportMonthlyReport={handleExportMonthlyReport}
               isPublicMode={isPublicMode}
               accent={accent}
               showToast={showToast}
@@ -3456,6 +3577,63 @@ export default function App() {
                         />
                       </div>
                     ))}
+                  </div>
+
+                  {/* Kustomisasi Teks Bel TTS & Upload Audio Bel MP3 */}
+                  <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5 text-xs">
+                    <h4 className="font-bold flex items-center gap-1.5">
+                      <Volume2 className={`w-4 h-4 ${accent.text}`} /> Kustomisasi Bel MP3 & Suara Pengumuman TTS
+                    </h4>
+                    <label className="block space-y-1">
+                      <span className="text-[11px] font-semibold text-slate-500">
+                        Teks Pengumuman Masuk Jam (gunakan <code>{'{jam}'}</code>)
+                      </span>
+                      <input
+                        value={bellConfig.lessonText}
+                        onChange={(e) => setBellConfig((c) => ({ ...c, lessonText: e.target.value }))}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                      />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="text-[11px] font-semibold text-slate-500">
+                        Teks Pengumuman Istirahat (gunakan <code>{'{label}'}</code>)
+                      </span>
+                      <input
+                        value={bellConfig.breakText}
+                        onChange={(e) => setBellConfig((c) => ({ ...c, breakText: e.target.value }))}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                      />
+                    </label>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[11px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer">
+                        <Upload className="w-3.5 h-3.5" />
+                        {bellConfig.customAudioUrl ? 'Ganti Audio Bel (MP3/WAV)' : 'Upload Audio Bel / Lagu (Maks 1MB)'}
+                        <input type="file" accept="audio/*" onChange={handleCustomBellAudioUpload} className="hidden" />
+                      </label>
+                      {bellConfig.customAudioUrl && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBellConfig((c) => ({ ...c, customAudioUrl: '' }));
+                            showToast('Kembali ke nada bel Web Audio bawaan.', 'info');
+                          }}
+                          className="px-3 py-2 rounded-xl text-[11px] font-bold bg-rose-500/15 text-rose-500"
+                        >
+                          Reset Nada Bawaan
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const msg = (bellConfig.lessonText || '').replace(/\{jam\}/gi, '1');
+                          playSchoolBell('lesson', ttsEnabled ? msg : '', bellConfig.customAudioUrl);
+                          showToast('Memutar uji bel & teks pengumuman...', 'info');
+                        }}
+                        className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-[11px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30"
+                      >
+                        <BellRing className="w-3.5 h-3.5" /> Tes Bel & TTS
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -4037,12 +4215,11 @@ export default function App() {
             </button>
             <button
               onClick={() => {
-                playSchoolBell(
-                  'lesson',
-                  ttsEnabled
-                    ? 'Perhatian, ini adalah uji coba bel sekolah dan suara pengumuman.'
-                    : ''
+                const msg = (bellConfig.lessonText || 'Saatnya memasuki jam pelajaran ke {jam}.').replace(
+                  /\{jam\}/gi,
+                  '1'
                 );
+                playSchoolBell('lesson', ttsEnabled ? msg : '', bellConfig.customAudioUrl);
                 showToast('Tes bel & suara pengumuman diputar.', 'info');
               }}
               className="inline-flex items-center gap-1 px-3 py-2 rounded-full bg-amber-500 text-slate-950 text-xs font-bold shadow-xl"

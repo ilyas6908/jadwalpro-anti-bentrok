@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { UserCheck, MessageCircle, Trash2, Copy, ClipboardList } from 'lucide-react';
+import { UserCheck, MessageCircle, Trash2, Copy, ClipboardList, FileSpreadsheet } from 'lucide-react';
 import { formatWaDisplay, normalizeWa } from '../utils/scheduleHelpers.js';
 
 export default function PiketInvalPanel({
@@ -10,6 +10,7 @@ export default function PiketInvalPanel({
   periodTimes,
   invalLogs,
   setInvalLogs,
+  onExportMonthlyReport,
   isPublicMode,
   accent,
   showToast,
@@ -124,12 +125,22 @@ export default function PiketInvalPanel({
               Pilih guru yang izin/berhalangan untuk menunjuk guru pengganti yang sedang kosong & kirim surat tugas WA.
             </p>
           </div>
-          <button
-            onClick={handleCopyDailyPiketRekap}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800 hover:bg-teal-600 hover:text-white transition"
-          >
-            <Copy className="w-3.5 h-3.5" /> Salin Rekap Piket
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {onExportMonthlyReport && (
+              <button
+                onClick={onExportMonthlyReport}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white transition"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" /> Laporan Bulanan (.xlsx)
+              </button>
+            )}
+            <button
+              onClick={handleCopyDailyPiketRekap}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800 hover:bg-teal-600 hover:text-white transition"
+            >
+              <Copy className="w-3.5 h-3.5" /> Salin Rekap Piket
+            </button>
+          </div>
         </div>
 
         <div className="grid sm:grid-cols-3 gap-2.5 text-xs">
