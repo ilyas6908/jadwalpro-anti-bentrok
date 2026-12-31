@@ -1,5 +1,14 @@
-export const APP_VERSION = '2.1.0';
-export const APP_BUILD = '20261231';
+export const APP_VERSION = '2.2.0';
+export const APP_BUILD = '20261231-2';
+
+export const SPECIAL_ROOMS = [
+  'Reguler',
+  'Lab IPA',
+  'Lab TIK',
+  'Lapangan PJOK',
+  'Ruang Seni',
+  'Perpustakaan',
+];
 
 export const INITIAL_SCHOOL = {
   name: 'SMPN1 GONDANG',
@@ -26,6 +35,8 @@ export const DEFAULT_TEACHERS = [
     code: 'SUB',
     wa: '+628315882350',
     maxJp: 6,
+    maxPerDay: 2,
+    room: 'Reguler',
     assignedClasses: [],
     unavailableDays: [],
   },
@@ -36,6 +47,8 @@ export const DEFAULT_TEACHERS = [
     code: 'MTK1',
     wa: '',
     maxJp: 24,
+    maxPerDay: 2,
+    room: 'Reguler',
     assignedClasses: ['VII-A', 'VII-B', 'VII-C', 'VII-D', 'VIII-A', 'VIII-B'],
     unavailableDays: [],
   },
@@ -46,6 +59,8 @@ export const DEFAULT_TEACHERS = [
     code: 'BIN1',
     wa: '',
     maxJp: 24,
+    maxPerDay: 2,
+    room: 'Reguler',
     assignedClasses: ['VII-A', 'VII-B', 'VII-C', 'VIII-A', 'VIII-B', 'IX-A'],
     unavailableDays: ['Jumat'],
   },
@@ -56,6 +71,8 @@ export const DEFAULT_TEACHERS = [
     code: 'INF1',
     wa: '',
     maxJp: 20,
+    maxPerDay: 2,
+    room: 'Lab TIK',
     assignedClasses: ['VII-A', 'VII-B', 'VIII-A', 'IX-A', 'IX-B'],
     unavailableDays: [],
   },
@@ -97,10 +114,10 @@ export const ACCENTS = {
 };
 
 export const TYPING_PHRASES = [
-  'Susun jadwal VII-A s/d IX-H tanpa bentrok dalam 1 klik.',
-  'Distribusi jadwal langsung ke WhatsApp masing-masing guru.',
-  'Lengkap dengan Deteksi Guru Kosong & Mode Kiosk TV Sekolah.',
-  'Preset Jam Normal, Jumat, & Ramadan otomatis terhitung presisi.',
+  'Susun jadwal VII-A s/d IX-H tanpa bentrok guru maupun ruangan.',
+  'Distribusi jadwal langsung ke WhatsApp & Link QR per Kelas/Guru.',
+  'Ekspor multi-sheet Excel (.xlsx), Deteksi Guru Kosong & Mode Kiosk TV.',
+  'Mode Admin & Mode Baca Publik untuk keamanan jadwal di perangkat guru.',
 ];
 
 export const PARTNER_LINKS = [
@@ -236,9 +253,6 @@ export function getInitials(name = '') {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-/**
- * Normalisasi ke digit WhatsApp internasional (628...) untuk tautan wa.me/
- */
 export function normalizeWa(num = '') {
   const clean = String(num).replace(/\D/g, '');
   if (!clean) return '';
@@ -248,17 +262,11 @@ export function normalizeWa(num = '') {
   return `62${clean}`;
 }
 
-/**
- * Format tampilan nomor telepon baku sesuai standar +628XXXXXX
- */
 export function formatWaDisplay(num = '') {
   const norm = normalizeWa(num);
   return norm ? `+${norm}` : '';
 }
 
-/**
- * Sanitasi URL eksternal (hanya izinkan https://, http://, atau jalur relatif aman)
- */
 export function safeUrl(url = '') {
   const raw = String(url || '').trim();
   if (!raw) return '#';
@@ -272,4 +280,43 @@ export function safeUrl(url = '') {
     return '#';
   }
   return '#';
+}
+
+export function isSpecialRoom(room = '') {
+  const clean = String(room || '').trim();
+  return Boolean(clean && clean.toLowerCase() !== 'reguler');
+}
+
+/**
+ * Encode / Decode snapshot jadwal ringan ke URL hash (#jp=...) untuk berbagi lintas perangkat
+ */
+export function encodeShareSnapshot(obj) {
+  try {
+    const json = JSON.stringify(obj);
+    const bytes = new TextEncoder().encode(json);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 1) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  } catch {
+    return '';
+  }
+}
+
+export function decodeShareSnapshot(token) {
+  try {
+    const padLen = (4 - (token.length % 4)) % 4;
+    const b64 = token.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat(padLen);
+    const binary = atob(b64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    const json = new TextDecoder().decode(bytes);
+    const parsed = JSON.parse(json);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
 }

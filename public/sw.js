@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'jadwalpro-v2.1.0-20261231';
+const CACHE_VERSION = 'jadwalpro-v2.2.0-20261231-2';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

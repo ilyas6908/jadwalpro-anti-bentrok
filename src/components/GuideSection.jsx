@@ -4,13 +4,15 @@ import {
   Wand2,
   Users,
   Calendar,
-  MessageCircle,
   Printer,
   Keyboard,
   ShieldCheck,
   Sparkles,
   CheckCircle2,
   Settings,
+  FileSpreadsheet,
+  QrCode,
+  Building2,
 } from 'lucide-react';
 
 export default function GuideSection({ appVersion, appBuild, accent, onNavigate }) {
@@ -20,64 +22,60 @@ export default function GuideSection({ appVersion, appBuild, accent, onNavigate 
       title: '1. Alur Cepat Penyusunan Jadwal Anti-Bentrok',
       badge: 'Langkah Inti',
       steps: [
-        'Buka tab Guru → isi nama guru, mapel, kode singkat, No. WA (+628...), target JP/minggu, serta kelas yang diampu dan hari tidak tersedia.',
+        'Buka tab Guru → isi nama guru, mapel, kode singkat, No. WA (+628...), target JP/minggu, batas JP/hari, ruangan khusus (jika ada), serta kelas yang diampu.',
         'Atau gunakan Import CSV lewat template resmi untuk memasukkan puluhan guru sekaligus.',
         'Masuk ke tab Jadwal → pilih Semester, Jumlah Hari (5 atau 6 hari), batas jam Jumat, serta centang Kunci Upacara/Pramuka bila perlu.',
-        'Klik Generate untuk menyusun seluruh jadwal VII-A s/d IX-H tanpa bentrok jam mengajar secara otomatis.',
+        'Klik Generate untuk menyusun jadwal seluruh rombel tanpa bentrok guru maupun ruangan secara otomatis.',
       ],
     },
     {
-      icon: Sparkles,
-      title: '2. Edit Manual, Drag & Drop, Undo & Slot Kegiatan Khusus',
-      badge: 'Editor Interaktif',
+      icon: Building2,
+      title: '2. Aturan Bobot JP/Hari & Anti-Bentrok Ruangan Khusus',
+      badge: 'Baru v2.2.0',
       steps: [
-        'Klik sel jadwal mana saja pada mode Per Kelas atau Matriks Induk untuk mengisi manual, mengganti guru, atau mengunci slot kegiatan (Upacara, Pramuka, P5, Kokurikuler).',
-        'Seret dan lepaskan (drag & drop) kartu mapel yang tidak terkunci untuk menukar posisi jam antar hari/jam.',
-        'Klik ikon gembok pada kartu jadwal agar slot tetap terkunci saat melakukan Generate ulang.',
-        'Gunakan tombol Undo untuk mengembalikan hingga 5 riwayat perubahan jadwal terakhir.',
+        'Setiap guru memiliki pengaturan Maks. JP per Hari per Kelas (bawaan 2 JP/hari) agar mapel yang sama tidak menumpuk berlebihan di satu hari.',
+        'Jika guru memakai Ruangan Khusus (Lab IPA, Lab TIK, Lapangan PJOK, Ruang Seni, Perpustakaan), generator dan editor manual otomatis mencegah 2 kelas memakai ruangan yang sama pada jam yang sama.',
+        'Kartu statistik di Beranda dan modal slot menampilkan peringatan Bentrok Guru maupun Bentrok Ruangan secara real-time.',
+      ],
+    },
+    {
+      icon: FileSpreadsheet,
+      title: '3. Ekspor Excel (.xlsx) 3-Sheet & Cetak Kop Surat Resmi',
+      badge: 'Ekspor & Cetak',
+      steps: [
+        'Klik tombol Excel (.xlsx) di tab Jadwal untuk mengunduh workbook 3 sheet sekaligus: Jadwal Per Kelas, Matriks Induk, dan Rekap JP Guru.',
+        'Di menu Lainnya → Pengaturan & Kop Sekolah, unggah Logo Kabupaten & Sekolah, lalu cetak per kelas atau Cetak Semua Kelas lengkap dengan tanda tangan Kepala Sekolah.',
+        'Aktifkan Mode Kiosk untuk tampilan layar penuh bersih di TV informasi ruang guru.',
+      ],
+    },
+    {
+      icon: QrCode,
+      title: '4. Tautan Publik Per Kelas/Guru, QR Code & Mode Baca Publik',
+      badge: 'Berbagi Aman',
+      steps: [
+        'Beralih antara Mode Admin (edit penuh) dan Mode Baca Publik (hanya baca untuk guru/siswa) lewat tombol peran di header atau laci Lainnya.',
+        'Di tab Jadwal, klik Salin Link Publik untuk menyalin URL langsung ke kelas/guru aktif (?kelas=VII-A&mode=publik) beserta snapshot jadwal terkompresi (#jp=...) agar dapat dibuka di perangkat lain tanpa server database.',
+        'QR Code di menu Pengaturan otomatis menyesuaikan tautan publik kelas/guru atau aplikasi.',
       ],
     },
     {
       icon: Users,
-      title: '3. Deteksi Guru Kosong & Broadcast Jadwal WhatsApp',
+      title: '5. Deteksi Guru Kosong & Broadcast WhatsApp (+628)',
       badge: 'Komunikasi',
       steps: [
         'Di tab Jadwal tersedia panel Deteksi Guru Kosong Real-Time: pilih Hari dan Jam ke- untuk melihat daftar guru yang tidak mengajar/izin.',
-        'Klik nama guru kosong atau tombol Kirim WA untuk langsung mengirim jadwal personal via WhatsApp.',
-        'Semua nomor otomatis dinormalisasi ke format baku internasional +628XXXXXX.',
+        'Klik nama guru kosong atau tombol Kirim WA untuk langsung mengirim jadwal personal via WhatsApp (otomatis format +628XXXXXX).',
         'Gunakan tombol Broadcast WA untuk mengirim jadwal ke seluruh guru satu per satu dengan penanda status Terkirim.',
       ],
     },
     {
       icon: Calendar,
-      title: '4. Kalender 1 Bulan Interaktif, Agenda & Notifikasi Terpadu',
-      badge: 'Beranda & Kalender',
-      steps: [
-        'Kalender 1 bulan interaktif tampil langsung di bawah kartu statistik Beranda (dan tersedia penuh di tab Kalender).',
-        'Klik tanggal mana saja pada grid Min–Sab untuk menyaring agenda serta langsung menuliskan Agenda atau Pengumuman baru.',
-        'Agenda/Pengumuman baru yang belum dibaca akan menyalakan lencana lingkaran merah berkedip pada Gelembung WhatsApp dan Lonceng Topbar.',
-        'Klik "Tandai Dibaca" pada gelembung WA atau panel notifikasi lonceng untuk mereset angka notifikasi.',
-      ],
-    },
-    {
-      icon: Printer,
-      title: '5. Kop Surat Resmi, Mode Kiosk TV & Backup JSON',
-      badge: 'Dokumen & Deploy',
-      steps: [
-        'Buka menu Lainnya → Pengaturan & Kop Sekolah untuk mengubah Identitas Sekolah, Kepala Sekolah, NIP, mengunggah Logo Kabupaten & Logo Sekolah, serta memilih preset jam (Normal, Jumat, Ramadan).',
-        'Klik Cetak untuk mencetak jadwal aktif atau Cetak Semua Kelas untuk mencetak jadwal seluruh rombel sekaligus lengkap dengan tanda tangan Kepala Sekolah.',
-        'Aktifkan Mode Kiosk untuk tampilan layar penuh bersih di TV informasi ruang guru.',
-        'Gunakan Export JSON secara berkala untuk mencadangkan seluruh data jadwal dan Restore JSON untuk memulihkannya.',
-      ],
-    },
-    {
-      icon: Keyboard,
-      title: '6. Pintasan Keyboard & Petunjuk Hover Menu',
+      title: '6. Kalender 1 Bulan, Notifikasi Lonceng & Pintasan Keyboard',
       badge: 'Produktivitas',
       steps: [
-        'Tekan Ctrl + K (atau Cmd + K di Mac) untuk membuka Command Palette pencarian cepat menu, aksi, dan jadwal guru.',
-        'Tekan Alt + H (atau gunakan sakelar di menu Lainnya) untuk menghidupkan/mematikan Smart Floating Menu Tooltip pada seluruh tombol navigasi.',
-        'Gunakan tombol matahari/bulan di header atau menu Lainnya untuk berpindah antara Mode Gelap dan Mode Terang (tersimpan otomatis).',
+        'Kalender 1 bulan interaktif tampil langsung di bawah kartu statistik Beranda; klik tanggal untuk melihat/menambah agenda (Admin) atau membaca detail (Publik).',
+        'Agenda baru menyalakan badge merah berkedip pada Gelembung WA dan Lonceng Topbar.',
+        'Pintasan: Ctrl + K (Pencarian Cepat), Alt + H (Hidup/Matikan Tooltip Hover Menu), dan sakelar Mode Gelap/Terang.',
       ],
     },
   ];
@@ -91,7 +89,7 @@ export default function GuideSection({ appVersion, appBuild, accent, onNavigate 
           </div>
           <h2 className="text-xl font-black">Panduan Lengkap Penggunaan Aplikasi</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Versi v{appVersion} (Build {appBuild}) • Diperbarui otomatis mengikuti standar PAKETAPLIKASI.MD
+            Versi v{appVersion} (Build {appBuild}) • Standar PAKETAPLIKASI.MD + Fitur Terapan
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -102,10 +100,10 @@ export default function GuideSection({ appVersion, appBuild, accent, onNavigate 
             Buka Editor Jadwal
           </button>
           <button
-            onClick={() => onNavigate('deploy')}
+            onClick={() => onNavigate('beranda')}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700"
           >
-            <Settings className="w-3.5 h-3.5" /> Pengaturan & Kop
+            <Sparkles className="w-3.5 h-3.5" /> Kembali ke Beranda
           </button>
         </div>
       </div>
@@ -146,10 +144,10 @@ export default function GuideSection({ appVersion, appBuild, accent, onNavigate 
         <ShieldCheck className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
         <div className="space-y-1">
           <p className="font-bold text-emerald-600 dark:text-emerald-300">
-            Privasi & Keamanan Data Lokal
+            Privasi & Keamanan Data Lokal + Mode Baca Publik
           </p>
           <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
-            Seluruh data jadwal, daftar guru, logo sekolah, dan agenda tersimpan aman di penyimpanan lokal browser (localStorage) perangkat Anda tanpa mengirim data sensitif ke server eksternal. Gunakan fitur Export JSON untuk cadangan lintas perangkat.
+            Seluruh data jadwal, guru, dan logo tersimpan aman di perangkat Anda (localStorage). Saat membagikan link ke guru/wali murid dengan parameter ?mode=publik atau snapshot #jp=..., aplikasi otomatis terbuka dalam Mode Baca Publik tanpa akses edit atau hapus.
           </p>
         </div>
       </div>

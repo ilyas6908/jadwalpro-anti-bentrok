@@ -1,6 +1,6 @@
 {
   "name": "JadwalPro Anti-Bentrok",
-  "version": "2.1.0",
-  "build": "20261231",
-  "notes": "Penerapan standar PAKETAPLIKASI.MD: Linear Magic Border (@property), Editorial 2-Kolom Font Mix, Kalender 1-Bulan Interaktif di Beranda + Badge WA/Lonceng, Infinite Marquee Gradient Mask, Smart Floating Menu Tooltip Engine (Alt+H), Bottom Nav 5-Slot + Drawer Lainnya, dan Halaman Petunjuk."
+  "version": "2.2.0",
+  "build": "20261231-2",
+  "notes": "v2.2.0: Ekspor Excel (.xlsx) 3-sheet, anti-bentrok ruangan khusus & batas JP/hari, Mode Admin vs Mode Baca Publik, serta tautan publik per kelas/guru (?kelas / ?guru / #jp=...) dengan QR Code dinamis."
 }
