@@ -1,6 +1,6 @@
 {
   "name": "JadwalPro Anti-Bentrok",
-  "version": "2.6.0",
-  "build": "20261231-7",
-  "notes": "v2.6.0: Optimasi Gap Otomatis ('Rapikan Gap'), Ekspor Kalender Guru .ics (Google/Apple Calendar), Mode Multi-Shift Pagi/Siang & Ekstrakurikuler Sore, serta Code-Splitting Vite."
+  "version": "2.7.0",
+  "build": "20261231-8",
+  "notes": "v2.7.0: Paket Simulasi Guru Kurikulum Merdeka 24 Rombel (VII-A s/d IX-H), RLS Policy Supabase siap pakai + Auto-Tarik Cloud saat buka, dan verifikasi live end-to-end."
 }

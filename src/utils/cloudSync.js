@@ -6,7 +6,18 @@ export const SUPABASE_SQL_SNIPPET = `create table if not exists jadwalpro_state 
   room_key text primary key,
   payload jsonb not null,
   updated_at timestamptz default now()
-);`;
+);
+
+alter table jadwalpro_state enable row level security;
+
+create policy "Baca publik jadwalpro"
+  on jadwalpro_state for select using (true);
+
+create policy "Tulis jadwalpro"
+  on jadwalpro_state for insert with check (true);
+
+create policy "Update jadwalpro"
+  on jadwalpro_state for update using (true);`;
 
 function validateBaseUrl(url = '') {
   try {

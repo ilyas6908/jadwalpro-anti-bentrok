@@ -23,7 +23,7 @@ export default function GuideSection({ appVersion, appBuild, accent, onNavigate 
       badge: 'Langkah Inti',
       steps: [
         'Buka tab Guru → isi nama guru, mapel, kode singkat, No. WA (+628...), target JP/minggu, batas JP/hari, ruangan khusus (jika ada), serta kelas yang diampu.',
-        'Atau gunakan Template Excel (.xlsx) / Import Excel langsung dari file Dapodik/Kurikulum maupun Import CSV untuk memasukkan puluhan guru sekaligus.',
+        'Atau gunakan tombol Simulasi 24 Rombel (uji cepat struktur mapel VII-A s/d IX-H), Template Excel (.xlsx) / Import Excel langsung dari file Dapodik/Kurikulum, maupun Import CSV untuk memasukkan puluhan guru sekaligus.',
         'Masuk ke tab Jadwal → pilih Semester, Jumlah Hari (5 atau 6 hari), batas jam Jumat, serta centang Kunci Upacara/Pramuka bila perlu.',
         'Klik Generate untuk menyusun jadwal seluruh rombel tanpa bentrok guru maupun ruangan secara otomatis, lalu gunakan tombol Rapikan Gap untuk memadatkan jam kosong di tengah kelas & mengurangi jeda tunggu guru.',
         'Klik Shift & Ekskul di tab Jadwal untuk mengatur jenjang kelas Shift Pagi/Siang serta jadwal ekstrakurikuler sore.',

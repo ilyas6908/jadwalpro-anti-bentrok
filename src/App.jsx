@@ -69,6 +69,7 @@ import EkskulAndShiftPanel from './components/EkskulPanel.jsx';
 import { playSchoolBell, parseTimeRange } from './utils/bellAudio.js';
 import { optimizeScheduleGaps } from './utils/scheduleOptimizer.js';
 import { exportTeacherScheduleToIcs } from './utils/icsExport.js';
+import { buildSmp24RombelPreset } from './utils/smpPreset.js';
 import {
   SUPABASE_SQL_SNIPPET,
   pushStateToSupabase,
@@ -329,7 +330,13 @@ export default function App() {
   );
   const [examAssignments, setExamAssignments] = useState(() => loadLS('jp_exam_assignments', {}));
   const [cloudCfg, setCloudCfg] = useState(() =>
-    loadLS('jp_cloud_cfg', { supabaseUrl: '', anonKey: '', roomKey: 'smpn1-gondang', lastSync: '' })
+    loadLS('jp_cloud_cfg', {
+      supabaseUrl: '',
+      anonKey: '',
+      roomKey: 'smpn1-gondang',
+      autoPull: false,
+      lastSync: '',
+    })
   );
   const [cloudBusy, setCloudBusy] = useState(false);
 
@@ -797,6 +804,16 @@ export default function App() {
     e.target.value = '';
   };
 
+  const handleLoadSmpPreset = () => {
+    if (isPublicMode) return;
+    const preset = buildSmp24RombelPreset(classes);
+    setTeachers(preset);
+    showToast(
+      `Memuat ${preset.length} guru simulasi Kurikulum Merdeka (${classes.length} rombel). Klik Generate di tab Jadwal!`,
+      'success'
+    );
+  };
+
   const handleOptimizeGaps = () => {
     if (isPublicMode) return;
     const { nextSchedules, movedCount } = optimizeScheduleGaps({
@@ -918,6 +935,19 @@ export default function App() {
       setCloudBusy(false);
     }
   };
+
+  useEffect(() => {
+    if (
+      !isSnapshotView &&
+      cloudCfg.autoPull &&
+      cloudCfg.supabaseUrl &&
+      cloudCfg.anonKey &&
+      cloudCfg.roomKey
+    ) {
+      handleCloudPull();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleCopyShareLink = async (useSnapshot = true) => {
     try {
@@ -3219,6 +3249,15 @@ export default function App() {
                   {!isPublicMode && (
                     <>
                       <button
+                        onClick={handleLoadSmpPreset}
+                        data-tip-title="Muat Simulasi 24 Rombel SMP"
+                        data-tip-cat="Template Cepat"
+                        data-tip-desc="Mengisi contoh struktur guru mapel Kurikulum Merdeka (VII-A s/d IX-H) untuk uji cepat Generate."
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-teal-500/15 text-teal-600 dark:text-teal-300 border border-teal-500/30 hover:bg-teal-600 hover:text-white transition"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" /> Simulasi 24 Rombel
+                      </button>
+                      <button
                         onClick={handleDownloadExcelTemplate}
                         data-tip-title="Unduh Template Excel (.xlsx)"
                         data-tip-cat="Excel"
@@ -3893,6 +3932,15 @@ export default function App() {
                         className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                       />
                     </div>
+                    <label className="inline-flex items-center gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer pt-0.5">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(cloudCfg.autoPull)}
+                        onChange={(e) => setCloudCfg((c) => ({ ...c, autoPull: e.target.checked }))}
+                        className="accent-teal-600 rounded"
+                      />
+                      Auto-Tarik jadwal terbaru dari Cloud setiap aplikasi dibuka
+                    </label>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <button
