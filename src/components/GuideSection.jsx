@@ -46,8 +46,8 @@ export default function GuideSection({ appVersion, buildNumber, appBuild, accent
       steps: [
         'Klik tombol Excel (.xlsx) di tab Jadwal untuk mengunduh workbook 3 sheet sekaligus, serta tombol Rekap Kelebihan JP (.xlsx) di tab Guru atau Piket untuk laporan kelebihan/kekurangan JP & log inval bulanan.',
         'Klik tombol Analitik di tab Jadwal untuk melihat Heatmap Kepadatan Jadwal dan deteksi otomatis jam kosong tengah kelas maupun jeda panjang guru.',
-        'Gunakan Cetak Kartu Guru (di tab Jadwal atau kartu tiap guru) untuk mencetak kartu tugas mengajar personal lengkap dengan QR Code tautan pribadi & tanda tangan Kepala Sekolah.',
-        'Di menu Lainnya → Pengaturan & Kop Sekolah, unggah Logo Kabupaten & Sekolah, atur PIN keamanan Admin (4–6 digit), lalu cetak per kelas atau Cetak Semua Kelas.',
+        'Gunakan Pintu Kelas (A4) untuk mencetak poster jadwal kelas A4 Landscape lengkap dengan QR Code tempel pintu ruang, serta Cetak Kartu Guru untuk kartu tugas mengajar personal.',
+        'Di menu Lainnya → Pengaturan & Kop Sekolah, unggah Logo Kabupaten & Sekolah, isi Nomor SK Pembagian Tugas (opsional di kop cetak), atur PIN keamanan Admin (4–6 digit), dan cetak dokumen lengkap dengan footer waktu unduh/cetak.',
         'Aktifkan Mode Kiosk untuk tampilan TV informasi ruang guru lengkap dengan sakelar Bel Sekolah Otomatis berbasis Web Audio.',
       ],
     },

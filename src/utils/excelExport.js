@@ -1,5 +1,25 @@
 import * as XLSX from 'xlsx';
-import { PERIODS, formatWaDisplay, getInitials } from './scheduleHelpers.js';
+import { PERIODS, formatWaDisplay, getInitials, APP_VERSION, BUILD_NUMBER } from './scheduleHelpers.js';
+
+function getDownloadStamp() {
+  return new Date().toLocaleString('id-ID', {
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+}
+
+function buildExcelFooterRow(colCount) {
+  const left = `JadwalPro Anti-Bentrok by Ilyas Auliya Alqarany • Seri Versi v${APP_VERSION} • Build ${BUILD_NUMBER}`;
+  const right = `Waktu Unduh: ${getDownloadStamp()}`;
+  const row = new Array(Math.max(2, colCount)).fill('');
+  row[0] = left;
+  row[row.length - 1] = right;
+  return row;
+}
 
 /**
  * Ekspor Jadwal Lengkap ke file Excel (.xlsx) 3 Sheet:
@@ -20,10 +40,12 @@ export function exportScheduleToExcel({
 }) {
   const wb = XLSX.utils.book_new();
 
+  const skLine = school.skNumber ? [`Nomor SK / Lampiran: ${school.skNumber}`] : [];
   // Sheet 1: Jadwal Per Kelas
   const rowsClass = [
     [`JADWAL PELAJARAN ${school.name.toUpperCase()} — ${schoolYear} (${semester})`],
     [`Kepala Sekolah: ${school.principal} | NPSN: ${school.npsn || '-'}`],
+    ...(skLine.length ? [skLine] : []),
     [],
     ['Kelas', 'Hari', 'Jam Ke', 'Waktu', 'Mata Pelajaran / Kegiatan', 'Guru', 'Kode', 'Ruangan', 'Status'],
   ];
@@ -50,6 +72,8 @@ export function exportScheduleToExcel({
       });
     });
   });
+
+  rowsClass.push([], buildExcelFooterRow(9));
 
   const wsClass = XLSX.utils.aoa_to_sheet(rowsClass);
   wsClass['!cols'] = [
@@ -92,6 +116,8 @@ export function exportScheduleToExcel({
     });
   });
 
+  rowsMatrix.push([], buildExcelFooterRow(Math.max(4, matrixHeader.length)));
+
   const wsMatrix = XLSX.utils.aoa_to_sheet(rowsMatrix);
   XLSX.utils.book_append_sheet(wb, wsMatrix, 'Matriks Induk');
 
@@ -116,6 +142,8 @@ export function exportScheduleToExcel({
       actual - target,
     ]);
   });
+
+  rowsRekap.push([], buildExcelFooterRow(9));
 
   const wsRekap = XLSX.utils.aoa_to_sheet(rowsRekap);
   wsRekap['!cols'] = [
@@ -244,6 +272,8 @@ export function exportMonthlyReportToExcel({
     rowsJp.push([t.name, t.subject, t.code, target, actual, excess, deficit, status]);
   });
 
+  rowsJp.push([], buildExcelFooterRow(8));
+
   const wsJp = XLSX.utils.aoa_to_sheet(rowsJp);
   wsJp['!cols'] = [
     { wch: 26 },
@@ -265,6 +295,8 @@ export function exportMonthlyReportToExcel({
   invalLogs.forEach((l) => {
     rowsInval.push([l.date, l.day, l.period, l.className, l.absentName, l.subName, l.note]);
   });
+
+  rowsInval.push([], buildExcelFooterRow(7));
 
   const wsInval = XLSX.utils.aoa_to_sheet(rowsInval);
   wsInval['!cols'] = [

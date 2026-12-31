@@ -199,11 +199,20 @@ body {
   }
 }
 
+@page landscapePage {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
 @media print {
   .no-print {
     display: none !important;
   }
   .print-page {
+    page-break-after: always;
+  }
+  .print-landscape {
+    page: landscapePage;
     page-break-after: always;
   }
   body {

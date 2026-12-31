@@ -1,4 +1,4 @@
-# JadwalPro Anti-Bentrok — SMPN 1 Gondang (`v2.8.1` • `Build 10`)
+# JadwalPro Anti-Bentrok — SMPN 1 Gondang (`v2.9.0` • `Build 11`)
 
 Aplikasi web penyusun jadwal pelajaran sekolah anti-bentrok berbasis **React + Vite + Tailwind CSS** yang menerapkan seluruh standar **PAKETAPLIKASI.MD**.
 

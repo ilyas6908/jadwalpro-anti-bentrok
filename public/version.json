@@ -1,7 +1,7 @@
 {
   "name": "JadwalPro Anti-Bentrok",
-  "version": "2.8.1",
-  "buildNumber": 10,
-  "build": "20261231-10",
-  "notes": "v2.8.1 (Build 10): Pill Seri Versi • Build • Cek Update, footer JadwalPro Anti-Bentrok by Ilyas Auliya Alqarany, dan footer dokumen cetak (kiri attribution, kanan waktu unduh/cetak)."
+  "version": "2.9.0",
+  "buildNumber": 11,
+  "build": "20261231-11",
+  "notes": "v2.9.0 (Build 11): Footer attribution + waktu unduh di Excel (.xlsx), Nomor SK di Kop Surat, Cetak Pintu Kelas (A4 Landscape + QR), & Bagikan Link/Panduan Instal ke Grup WA Guru."
 }

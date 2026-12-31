@@ -1,8 +1,15 @@
-export const APP_VERSION = '2.8.1';
-export const BUILD_NUMBER = 10;
-export const APP_BUILD = '20261231-10';
+export const APP_VERSION = '2.9.0';
+export const BUILD_NUMBER = 11;
+export const APP_BUILD = '20261231-11';
 
 export const CHANGELOG_HISTORY = [
+  {
+    version: '2.9.0',
+    buildNumber: 11,
+    build: '20261231-11',
+    date: '31 Des 2026',
+    summary: 'Footer identik pada ekspor Excel (.xlsx), Nomor SK/Lampiran di Kop Surat, Mode Cetak Tempel Pintu Kelas (A4 Landscape), & Tombol Bagikan Panduan Instal ke Grup WA Guru.',
+  },
   {
     version: '2.8.1',
     buildNumber: 10,
@@ -91,6 +98,7 @@ export const INITIAL_SCHOOL = {
   nip: '196812071997031003',
   address: 'Jl. Raya Karangkuten, Kecamatan Gondang, Kabupaten Mojokerto 61372',
   waNumber: '+628315882350',
+  skNumber: '',
   logoKabupaten: '',
   logoSekolah: '',
 };

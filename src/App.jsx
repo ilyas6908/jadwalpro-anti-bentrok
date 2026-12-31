@@ -270,6 +270,7 @@ export default function App() {
   const [sentWaIds, setSentWaIds] = useState([]);
   const [showWaBubble, setShowWaBubble] = useState(false);
   const [printAllMode, setPrintAllMode] = useState(false);
+  const [printDoorSignMode, setPrintDoorSignMode] = useState('');
   const [printTeacherCardTarget, setPrintTeacherCardTarget] = useState('');
   const [bellEnabled, setBellEnabled] = useState(() => loadLS('jp_bell_enabled', false));
   const [ttsEnabled, setTtsEnabled] = useState(() => loadLS('jp_tts_enabled', true));
@@ -873,8 +874,30 @@ export default function App() {
   const handleOpenPrintTeacherCard = (targetId) => {
     setActiveTab('jadwal');
     setPrintAllMode(false);
+    setPrintDoorSignMode('');
     setPrintTeacherCardTarget(targetId);
     setTimeout(() => window.print(), 180);
+  };
+
+  const handleShareAppInstallWA = () => {
+    const appOrigin =
+      typeof window !== 'undefined' ? window.location.origin : 'https://jadwalpro-anti-bentrok.vercel.app';
+    const msg = [
+      `*JADWALPRO ANTI-BENTROK — ${school.name.toUpperCase()}*`,
+      `Periode: ${schoolYear} (${semester})`,
+      '',
+      `Silakan buka jadwal sekolah secara online (Mode Baca Guru/Siswa):`,
+      `${appOrigin}/?mode=publik`,
+      '',
+      `*Cara Pasang di HP / Laptop (Jadi Aplikasi):*`,
+      `• *Android (Chrome):* Ketuk menu (⋮) → *Instal aplikasi*`,
+      `• *iPhone/iPad (Safari):* Ketuk *Bagikan* → *Tambah ke Layar Utama*`,
+      `• *PC/Laptop:* Klik ikon *Instal (+)* di ujung kanan kolom alamat`,
+      '',
+      `_JadwalPro Anti-Bentrok by Ilyas Auliya Alqarany (v${APP_VERSION} • Build ${BUILD_NUMBER})_`,
+    ].join('\n');
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+    showToast('Membuka WhatsApp untuk berbagi ke grup guru...', 'success');
   };
 
   const handleCloudPush = async () => {
@@ -1656,6 +1679,9 @@ export default function App() {
           NPSN: {school.npsn} • Tahun Pelajaran: {schoolYear} • Semester: {semester}
         </p>
         {subtitle && <p className="text-xs font-bold uppercase mt-1">{subtitle}</p>}
+        {school.skNumber && (
+          <p className="text-[10px] font-semibold text-slate-700 mt-0.5">{school.skNumber}</p>
+        )}
       </div>
       <div className="w-16 h-16 shrink-0 flex items-center justify-center">
         {school.logoSekolah ? (
@@ -2449,6 +2475,8 @@ export default function App() {
                   <button
                     onClick={() => {
                       setPrintAllMode(false);
+                      setPrintDoorSignMode('');
+                      setPrintTeacherCardTarget('');
                       setTimeout(() => window.print(), 100);
                     }}
                     data-tip-title="Cetak Jadwal Aktif"
@@ -2458,9 +2486,24 @@ export default function App() {
                   >
                     <Printer className="w-3.5 h-3.5" /> Cetak
                   </button>
+                  <button
+                    onClick={() => {
+                      setPrintTeacherCardTarget('');
+                      setPrintAllMode(false);
+                      setPrintDoorSignMode(viewMode === 'class' ? selectedClass : 'ALL');
+                      setTimeout(() => window.print(), 150);
+                    }}
+                    data-tip-title="Cetak Tempel Pintu Kelas (A4 Landscape)"
+                    data-tip-cat="Cetak / PDF"
+                    data-tip-desc="Mencetak poster jadwal kelas A4 Landscape ukuran besar lengkap dengan QR Code untuk ditempel di pintu kelas."
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-fuchsia-600 hover:bg-fuchsia-700 text-white"
+                  >
+                    <Printer className="w-3.5 h-3.5" /> Pintu Kelas (A4)
+                  </button>
                     <button
                       onClick={() => {
                         setPrintTeacherCardTarget('');
+                        setPrintDoorSignMode('');
                         setPrintAllMode(true);
                         setTimeout(() => window.print(), 150);
                       }}
@@ -2590,7 +2633,7 @@ export default function App() {
               )}
 
               {/* Tabel Jadwal */}
-              {!printAllMode && !printTeacherCardTarget && (
+              {!printAllMode && !printTeacherCardTarget && !printDoorSignMode && (
                 <div className="overflow-x-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3">
                   <div className="hidden print:block">
                     {renderLetterhead(
@@ -3004,6 +3047,112 @@ export default function App() {
                       {renderSignatureBlock()}
                     </div>
                   ))}
+                </div>
+              )}
+
+              {/* Cetak Tempel Pintu Kelas (A4 Landscape Besar) */}
+              {printDoorSignMode && (
+                <div className="space-y-8">
+                  <div className="no-print flex flex-wrap justify-between items-center gap-2 p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                    <span className="text-xs font-bold">
+                      Pratinjau Jadwal Pintu Kelas A4 Landscape ({printDoorSignMode === 'ALL' ? `${classes.length} Kelas` : `Kelas ${printDoorSignMode}`})
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        onClick={() => setPrintDoorSignMode((m) => (m === 'ALL' ? selectedClass : 'ALL'))}
+                        className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800"
+                      >
+                        {printDoorSignMode === 'ALL' ? `Hanya ${selectedClass}` : 'Semua 24 Kelas'}
+                      </button>
+                      <button
+                        onClick={() => window.print()}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-fuchsia-600 text-white"
+                      >
+                        <Printer className="w-3.5 h-3.5" /> Cetak A4 Landscape
+                      </button>
+                      <button
+                        onClick={() => setPrintDoorSignMode('')}
+                        className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800"
+                      >
+                        Tutup Pratinjau
+                      </button>
+                    </div>
+                  </div>
+                  {(printDoorSignMode === 'ALL' ? classes : [printDoorSignMode]).map((cls) => {
+                    const clsUrl =
+                      typeof window !== 'undefined'
+                        ? `${window.location.origin}/?kelas=${encodeURIComponent(cls)}&mode=publik`
+                        : `https://jadwalpro-anti-bentrok.vercel.app/?kelas=${encodeURIComponent(cls)}&mode=publik`;
+                    const clsQr = `https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=${encodeURIComponent(clsUrl)}`;
+                    return (
+                      <div
+                        key={cls}
+                        className="print-landscape p-6 rounded-2xl bg-white text-slate-900 border-2 border-slate-800 space-y-3"
+                      >
+                        <div className="flex items-center justify-between gap-4">
+                          <div className="flex-1">{renderLetterhead(`JADWAL PELAJARAN RESMI — KELAS ${cls}`)}</div>
+                          <div className="text-center shrink-0 border border-slate-300 rounded-xl p-1.5 bg-slate-50">
+                            <img src={clsQr} alt={`QR ${cls}`} className="w-16 h-16 mx-auto" />
+                            <span className="text-[8px] font-bold block mt-0.5">Scan Jadwal {cls}</span>
+                          </div>
+                        </div>
+                        <table className="w-full text-xs border-collapse">
+                          <thead>
+                            <tr className="bg-slate-900 text-white">
+                              <th className="p-2 border border-slate-700 w-28">Jam / Waktu</th>
+                              {activeDays.map((day) => (
+                                <th key={day} className="p-2 border border-slate-700">{day}</th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {PERIODS.map((period) => (
+                              <React.Fragment key={period}>
+                                <tr>
+                                  <td className="p-1.5 border border-slate-400 text-center bg-slate-100">
+                                    <div className="font-black text-xs">Jam {period}</div>
+                                    <div className="text-[9px]">{periodTimes[period] || ''}</div>
+                                  </td>
+                                  {activeDays.map((day) => {
+                                    const sl = schedules.find(
+                                      (s) => s.day === day && s.period === period && s.className === cls
+                                    );
+                                    const tc =
+                                      sl && !sl.isFixedEvent ? teachers.find((t) => t.id === sl.teacherId) : null;
+                                    return (
+                                      <td key={day} className="p-1.5 border border-slate-400 text-center">
+                                        {sl?.isFixedEvent ? (
+                                          <div className="font-black text-[11px] uppercase">{sl.eventLabel}</div>
+                                        ) : tc ? (
+                                          <>
+                                            <div className="font-black text-xs leading-tight">{tc.subject}</div>
+                                            <div className="text-[10px] text-slate-600">{tc.name.split(',')[0]} ({tc.code})</div>
+                                          </>
+                                        ) : (
+                                          '-'
+                                        )}
+                                      </td>
+                                    );
+                                  })}
+                                </tr>
+                                {breakAfter[period] && (
+                                  <tr>
+                                    <td
+                                      colSpan={activeDays.length + 1}
+                                      className="p-1 text-center text-[10px] font-bold bg-amber-100 text-slate-800 border border-slate-400"
+                                    >
+                                      {breakAfter[period]}
+                                    </td>
+                                  </tr>
+                                )}
+                              </React.Fragment>
+                            ))}
+                          </tbody>
+                        </table>
+                        {renderSignatureBlock()}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -3602,6 +3751,17 @@ export default function App() {
                       />
                     </label>
                   </div>
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-semibold text-slate-500">
+                      7. Nomor Surat / SK Pembagian Tugas (Opsional di Kop Cetak)
+                    </span>
+                    <input
+                      placeholder="cth: Lampiran SK Kepala Sekolah No: 800/042/416-101.SMPN1G/2026"
+                      value={school.skNumber || ''}
+                      onChange={(e) => setSchool((s) => ({ ...s, skNumber: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                    />
+                  </label>
 
                   {/* Upload Logo Kabupaten & Logo Sekolah */}
                   <div className="grid grid-cols-2 gap-3 pt-1">
@@ -4356,6 +4516,12 @@ export default function App() {
                 >
                   <Copy className="w-3.5 h-3.5" /> Salin Link Ringkas (?kelas / ?guru)
                 </button>
+                <button
+                  onClick={handleShareAppInstallWA}
+                  className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
+                >
+                  <MessageCircle className="w-4 h-4" /> Bagikan Link & Panduan Instal ke Grup WA Guru
+                </button>
               </div>
               <p className="text-[10px] text-slate-500 leading-relaxed">
                 <b>Link Snapshot</b> menyertakan jadwal & agenda aktif langsung di URL (`#jp=...`) dalam mode baca publik sehingga guru/wali murid di HP lain langsung melihat jadwal terbaru Anda.
@@ -4405,12 +4571,20 @@ export default function App() {
                   </p>
                 </div>
               </div>
-              <button
-                onClick={() => setShowInstallModal(false)}
-                className={`w-full py-2.5 rounded-xl text-xs font-bold text-white ${accent.btn}`}
-              >
-                Mengerti
-              </button>
+              <div className="flex gap-2">
+                <button
+                  onClick={handleShareAppInstallWA}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
+                >
+                  <MessageCircle className="w-4 h-4" /> Bagikan ke Grup WA
+                </button>
+                <button
+                  onClick={() => setShowInstallModal(false)}
+                  className={`px-5 py-2.5 rounded-xl text-xs font-bold text-white ${accent.btn}`}
+                >
+                  Mengerti
+                </button>
+              </div>
             </div>
           </div>
         )}
