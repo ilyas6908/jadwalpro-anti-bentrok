@@ -1,7 +1,7 @@
 {
   "name": "JadwalPro Anti-Bentrok",
-  "version": "3.0.0",
-  "buildNumber": 13,
-  "build": "20270101-13",
-  "notes": "v3.0.0 (Build 13): Dukungan penuh Lintas Semester & Tahun Pelajaran (Manajer Periode & Arsip Terpisah), KPI Bento + Sparklines, Confetti 0 Bentrok, Kartu Ringkasan PNG, Tur Spotlight Interaktif, Drag-and-Drop Anti-Bentrok Live, AI Smart Query Ctrl+K, & 4 Preset Tema Instan."
+  "version": "3.1.0",
+  "buildNumber": 14,
+  "build": "20270101-14",
+  "notes": "v3.1.0 (Build 14): Aturan Penjadwalan Lanjutan (Blok 2–3 JP Menyatu tanpa potong istirahat, Waktu Favorit Pagi/Siang, Team Teaching Partner), modul scheduleEngine.js murni, & 6 automated unit tests (node:test). 100% Tanpa GAS."
 }

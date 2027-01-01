@@ -82,6 +82,11 @@ import {
 } from './utils/celebrationAndShareCard.js';
 import { playSchoolBell, parseTimeRange } from './utils/bellAudio.js';
 import { optimizeScheduleGaps } from './utils/scheduleOptimizer.js';
+import {
+  generateAntiBentrokSchedule,
+  evaluateDragSwapStatus,
+  detectScheduleConflicts,
+} from './utils/scheduleEngine.js';
 import { exportTeacherScheduleToIcs } from './utils/icsExport.js';
 import { buildSmp24RombelPreset } from './utils/smpPreset.js';
 import {
@@ -494,6 +499,9 @@ export default function App() {
     wa: '',
     maxJp: 24,
     maxPerDay: 2,
+    blockSize: 1,
+    preferredTime: 'bebas',
+    teamPartner: '',
     room: 'Reguler',
     assignedClasses: [],
     unavailableDays: [],
@@ -1474,37 +1482,16 @@ export default function App() {
     window.open(url, '_blank', 'noopener,noreferrer');
   };
 
-  const getDragTargetStatus = (targetDay, targetPeriod, targetClass) => {
-    if (!draggedSlot) return null;
-    if (targetDay === 'Jumat' && targetPeriod > fridayMaxPeriod) return 'blocked';
-    const { day: srcDay, period: srcPeriod, className: srcClass } = draggedSlot;
-    if (srcDay === targetDay && srcPeriod === targetPeriod && srcClass === targetClass) return 'self';
-
-    const srcItem = schedules.find((s) => s.day === srcDay && s.period === srcPeriod && s.className === srcClass);
-    const tgtItem = schedules.find((s) => s.day === targetDay && s.period === targetPeriod && s.className === targetClass);
-
-    const checkTeacherConflict = (item, d, p, cls) => {
-      if (!item || item.isFixedEvent || !item.teacherId) return false;
-      const tConf = schedules.some(
-        (s) => s.day === d && s.period === p && s.teacherId === item.teacherId && s.className !== cls && s.className !== srcClass && !s.isFixedEvent
-      );
-      if (tConf) return true;
-      const tc = teachers.find((t) => t.id === item.teacherId);
-      if (tc && isSpecialRoom(tc.room)) {
-        const rConf = schedules.some((s) => {
-          if (s.day !== d || s.period !== p || s.className === cls || s.className === srcClass || s.isFixedEvent) return false;
-          const ot = teachers.find((x) => x.id === s.teacherId);
-          return ot && isSpecialRoom(ot.room) && ot.room.trim().toLowerCase() === tc.room.trim().toLowerCase();
-        });
-        if (rConf) return true;
-      }
-      return false;
-    };
-
-    const srcConflict = checkTeacherConflict(srcItem, targetDay, targetPeriod, targetClass);
-    const tgtConflict = checkTeacherConflict(tgtItem, srcDay, srcPeriod, srcClass);
-    return srcConflict || tgtConflict ? 'conflict' : 'safe';
-  };
+  const getDragTargetStatus = (targetDay, targetPeriod, targetClass) =>
+    evaluateDragSwapStatus({
+      draggedSlot,
+      targetDay,
+      targetPeriod,
+      targetClass,
+      schedules,
+      teachers,
+      fridayMaxPeriod,
+    });
 
   const handleDropSlot = (targetDay, targetPeriod, targetClass) => {
     if (isPublicMode || !draggedSlot) return;
@@ -1572,6 +1559,11 @@ export default function App() {
       wa: formattedWa,
       maxJp: Math.max(1, Number(teacherForm.maxJp) || 24),
       maxPerDay: Math.max(1, Math.min(8, Number(teacherForm.maxPerDay) || 2)),
+      blockSize: Math.max(1, Math.min(3, Number(teacherForm.blockSize) || 1)),
+      preferredTime: ['pagi', 'siang', 'bebas'].includes(teacherForm.preferredTime)
+        ? teacherForm.preferredTime
+        : 'bebas',
+      teamPartner: (teacherForm.teamPartner || '').trim(),
       room: (teacherForm.room || 'Reguler').trim() || 'Reguler',
       assignedClasses: Array.isArray(teacherForm.assignedClasses) ? teacherForm.assignedClasses : [],
       unavailableDays: Array.isArray(teacherForm.unavailableDays) ? teacherForm.unavailableDays : [],
@@ -1591,6 +1583,9 @@ export default function App() {
       wa: '',
       maxJp: 24,
       maxPerDay: 2,
+      blockSize: 1,
+      preferredTime: 'bebas',
+      teamPartner: '',
       room: 'Reguler',
       assignedClasses: [],
       unavailableDays: [],
@@ -1606,6 +1601,9 @@ export default function App() {
       wa: t.wa || '',
       maxJp: Number(t.maxJp) || 24,
       maxPerDay: Number(t.maxPerDay) || 2,
+      blockSize: Math.max(1, Math.min(3, Number(t.blockSize) || 1)),
+      preferredTime: ['pagi', 'siang', 'bebas'].includes(t.preferredTime) ? t.preferredTime : 'bebas',
+      teamPartner: t.teamPartner || '',
       room: t.room || 'Reguler',
       assignedClasses: Array.isArray(t.assignedClasses) ? t.assignedClasses : [],
       unavailableDays: Array.isArray(t.unavailableDays) ? t.unavailableDays : [],
@@ -1712,147 +1710,29 @@ export default function App() {
     showToast('Rekap JP (CSV) berhasil diunduh!', 'success');
   };
 
-  // Generate Schedule (Anti-Bentrok Guru + Ruangan Khusus + Batas JP/Hari 2-Pass)
+  // Generate Schedule (via Pure Engine: Anti-Bentrok + Blok JP + Preferred Time)
   const handleGenerateSchedule = () => {
     if (isPublicMode) return;
-    const locked = schedules.filter((s) => s.locked);
-    const next = [...locked];
-    const usedTeacher = new Set(
-      locked.filter((s) => s.teacherId).map((s) => `${s.day}|${s.period}|${s.teacherId}`)
-    );
-    const usedRoom = new Set();
-    const usedClass = new Set(locked.map((s) => `${s.day}|${s.period}|${s.className}`));
-    const countJp = {};
-    const classDayTeacherCount = {};
-
-    locked.forEach((s) => {
-      if (s.teacherId && !s.isFixedEvent) {
-        countJp[s.teacherId] = (countJp[s.teacherId] || 0) + 1;
-        const cdt = `${s.day}|${s.className}|${s.teacherId}`;
-        classDayTeacherCount[cdt] = (classDayTeacherCount[cdt] || 0) + 1;
-        const tc = teachers.find((t) => t.id === s.teacherId);
-        if (tc && isSpecialRoom(tc.room)) {
-          usedRoom.add(`${s.day}|${s.period}|${tc.room.trim().toLowerCase()}`);
-        }
-      }
+    const { nextSchedules, conflicts, noEligible } = generateAntiBentrokSchedule({
+      schedules,
+      classes,
+      teachers,
+      activeDays,
+      periods: PERIODS,
+      fridayMaxPeriod,
+      lockUpacara,
+      lockPramuka,
+      breakAfter,
     });
-
-    if (lockUpacara && activeDays.includes('Senin')) {
-      classes.forEach((cls) => {
-        const cKey = `Senin|1|${cls}`;
-        if (!usedClass.has(cKey)) {
-          next.push({
-            day: 'Senin',
-            period: 1,
-            className: cls,
-            teacherId: '',
-            locked: true,
-            isFixedEvent: true,
-            eventLabel: 'Upacara Bendera',
-            eventCode: 'UPC',
-          });
-          usedClass.add(cKey);
-        }
-      });
-    }
-
-    if (lockPramuka && activeDays.includes('Sabtu')) {
-      const lastPeriod = PERIODS[PERIODS.length - 1];
-      classes.forEach((cls) => {
-        const cKey = `Sabtu|${lastPeriod}|${cls}`;
-        if (!usedClass.has(cKey)) {
-          next.push({
-            day: 'Sabtu',
-            period: lastPeriod,
-            className: cls,
-            teacherId: '',
-            locked: true,
-            isFixedEvent: true,
-            eventLabel: 'Pramuka / Ekskul',
-            eventCode: 'PRM',
-          });
-          usedClass.add(cKey);
-        }
-      });
-    }
-
-    const eligible = teachers.filter((t) => (t.assignedClasses || []).length > 0);
-    if (eligible.length === 0) {
-      setSchedules(next);
+    setSchedules(nextSchedules);
+    if (noEligible) {
       return showToast('Slot tetap dikunci. Tambahkan kelas diampu pada guru untuk mengisi mapel.', 'info');
     }
-
-    const runPass = (enforceDailyCap) => {
-      activeDays.forEach((day) => {
-        PERIODS.forEach((period) => {
-          if (day === 'Jumat' && period > fridayMaxPeriod) return;
-          classes.forEach((cls) => {
-            const cKey = `${day}|${period}|${cls}`;
-            if (usedClass.has(cKey)) return;
-
-            const candidates = eligible
-              .filter((t) => {
-                if (!t.assignedClasses.includes(cls)) return false;
-                if ((t.unavailableDays || []).includes(day)) return false;
-                if (usedTeacher.has(`${day}|${period}|${t.id}`)) return false;
-                if ((countJp[t.id] || 0) >= (Number(t.maxJp) || 24)) return false;
-                if (isSpecialRoom(t.room) && usedRoom.has(`${day}|${period}|${t.room.trim().toLowerCase()}`)) {
-                  return false;
-                }
-                if (enforceDailyCap) {
-                  const cdt = `${day}|${cls}|${t.id}`;
-                  if ((classDayTeacherCount[cdt] || 0) >= (Number(t.maxPerDay) || 2)) return false;
-                }
-                return true;
-              })
-              .sort((a, b) => {
-                const aDayCnt = classDayTeacherCount[`${day}|${cls}|${a.id}`] || 0;
-                const bDayCnt = classDayTeacherCount[`${day}|${cls}|${b.id}`] || 0;
-                if (aDayCnt !== bDayCnt) return aDayCnt - bDayCnt;
-                return (countJp[a.id] || 0) - (countJp[b.id] || 0);
-              });
-
-            if (candidates.length > 0) {
-              const pick = candidates[0];
-              next.push({ day, period, className: cls, teacherId: pick.id, locked: false });
-              usedClass.add(cKey);
-              usedTeacher.add(`${day}|${period}|${pick.id}`);
-              if (isSpecialRoom(pick.room)) {
-                usedRoom.add(`${day}|${period}|${pick.room.trim().toLowerCase()}`);
-              }
-              countJp[pick.id] = (countJp[pick.id] || 0) + 1;
-              const cdt = `${day}|${cls}|${pick.id}`;
-              classDayTeacherCount[cdt] = (classDayTeacherCount[cdt] || 0) + 1;
-            }
-          });
-        });
-      });
-    };
-
-    runPass(true);
-    runPass(false);
-
-    setSchedules(next);
-    const tSeen = new Set();
-    const rSeen = new Set();
-    let genConflicts = 0;
-    next.forEach((s) => {
-      if (!s.teacherId || s.isFixedEvent) return;
-      const tk = `${s.day}|${s.period}|${s.teacherId}`;
-      if (tSeen.has(tk)) genConflicts += 1;
-      tSeen.add(tk);
-      const tc = teachers.find((t) => t.id === s.teacherId);
-      if (tc && isSpecialRoom(tc.room)) {
-        const rk = `${s.day}|${s.period}|${tc.room.trim().toLowerCase()}`;
-        if (rSeen.has(rk)) genConflicts += 1;
-        rSeen.add(rk);
-      }
-    });
-    if (next.length > 0 && genConflicts === 0) {
+    if (nextSchedules.length > 0 && conflicts.totalConflicts === 0) {
       launchConfettiCelebration();
       showToast(`Mantap! Jadwal ${schoolYear} (${semester}) siap dengan 0 bentrok!`, 'success');
     } else {
-      showToast(`Jadwal ${schoolYear} (${semester}) anti-bentrok guru & ruangan siap!`, 'success');
+      showToast(`Jadwal ${schoolYear} (${semester}) selesai (${conflicts.totalConflicts} bentrok perlu cek).`, 'info');
     }
   };
 
@@ -3391,6 +3271,11 @@ export default function App() {
                                               {teacher.room}
                                             </span>
                                           )}
+                                          {!slot.isFixedEvent && teacher?.teamPartner && (
+                                            <span className="block mt-0.5 text-[9px] font-semibold text-violet-600 dark:text-violet-300 truncate">
+                                              + Tim: {teacher.teamPartner}
+                                            </span>
+                                          )}
                                         </div>
                                         {!isPublicMode && (
                                           <button
@@ -3866,6 +3751,45 @@ export default function App() {
                     </div>
                   </div>
 
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="text-[11px] font-semibold text-slate-500">Blok Berurutan</label>
+                      <select
+                        value={teacherForm.blockSize || 1}
+                        onChange={(e) => setTeacherForm((p) => ({ ...p, blockSize: Number(e.target.value) }))}
+                        className="w-full mt-1 px-2.5 py-2 rounded-xl text-xs bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                      >
+                        <option value={1}>1 JP (Normal)</option>
+                        <option value={2}>2 JP Menyatu</option>
+                        <option value={3}>3 JP Menyatu</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold text-slate-500">Waktu Favorit</label>
+                      <select
+                        value={teacherForm.preferredTime || 'bebas'}
+                        onChange={(e) => setTeacherForm((p) => ({ ...p, preferredTime: e.target.value }))}
+                        className="w-full mt-1 px-2.5 py-2 rounded-xl text-xs bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                      >
+                        <option value="bebas">Bebas</option>
+                        <option value="pagi">Pagi (Jam 1–4)</option>
+                        <option value="siang">Siang (Jam 5–8)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-semibold text-slate-500">
+                      Team Teaching / Partner (Opsional)
+                    </label>
+                    <input
+                      placeholder="cth: Bu Sari / IPA2"
+                      value={teacherForm.teamPartner || ''}
+                      onChange={(e) => setTeacherForm((p) => ({ ...p, teamPartner: e.target.value }))}
+                      className="w-full mt-1 px-3 py-2 rounded-xl text-xs bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                    />
+                  </div>
+
                   <div>
                     <label className="text-[11px] font-semibold text-slate-500 flex items-center gap-1">
                       <Building2 className="w-3 h-3" /> Ruangan Khusus (Anti-Bentrok Ruang)
@@ -4163,6 +4087,21 @@ export default function App() {
                             <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold">
                               Maks {Number(t.maxPerDay) || 2} JP/hr
                             </span>
+                            {(Number(t.blockSize) || 1) >= 2 && (
+                              <span className="px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-600 dark:text-purple-300 font-bold">
+                                Blok {t.blockSize} JP
+                              </span>
+                            )}
+                            {t.preferredTime && t.preferredTime !== 'bebas' && (
+                              <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 font-bold capitalize">
+                                {t.preferredTime === 'pagi' ? 'Pagi (1–4)' : 'Siang (5–8)'}
+                              </span>
+                            )}
+                            {t.teamPartner && (
+                              <span className="px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-600 dark:text-violet-300 font-bold">
+                                Tim: {t.teamPartner}
+                              </span>
+                            )}
                             {isSpecialRoom(t.room) && (
                               <span className="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-300 font-bold">
                                 {t.room}

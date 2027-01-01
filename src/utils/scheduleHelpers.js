@@ -1,8 +1,15 @@
-export const APP_VERSION = '3.0.0';
-export const BUILD_NUMBER = 13;
-export const APP_BUILD = '20270101-13';
+export const APP_VERSION = '3.1.0';
+export const BUILD_NUMBER = 14;
+export const APP_BUILD = '20270101-14';
 
 export const CHANGELOG_HISTORY = [
+  {
+    version: '3.1.0',
+    buildNumber: 14,
+    build: '20270101-14',
+    date: '01 Jan 2027',
+    summary: 'Aturan Penjadwalan Lanjutan (Blok 2–3 JP Menyatu tanpa potong istirahat, Waktu Favorit Pagi/Siang, Team Teaching Partner), ekstraksi mesin jadwal murni (scheduleEngine.js), & automated unit test (node:test). 100% Tanpa Google Apps Script (GAS).',
+  },
   {
     version: '3.0.0',
     buildNumber: 13,

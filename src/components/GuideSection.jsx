@@ -43,10 +43,11 @@ export default function GuideSection({ appVersion, buildNumber, appBuild, accent
     },
     {
       icon: Building2,
-      title: '3. Aturan Bobot JP/Hari & Anti-Bentrok Ruangan Khusus',
-      badge: 'Anti-Bentrok',
+      title: '3. Blok JP Menyatu, Waktu Favorit, Team Teaching & Anti-Bentrok',
+      badge: 'Baru v3.1.0',
       steps: [
-        'Setiap guru memiliki pengaturan Maks. JP per Hari per Kelas (bawaan 2 JP/hari) agar mapel yang sama tidak menumpuk berlebihan di satu hari.',
+        '100% Tanpa Google Apps Script (GAS): aplikasi berjalan murni sebagai React + Vite PWA modern di Vercel dengan penyimpanan lokal cepat (+ Cloud Sync Supabase opsional).',
+        'Setiap guru kini mendukung Blok Berurutan (2–3 JP menyatu tanpa terpotong jam istirahat), Preferensi Waktu Favorit (Pagi Jam 1–4 / Siang Jam 5–8), serta catatan Team Teaching Partner.',
         'Jika guru memakai Ruangan Khusus (Lab IPA, Lab TIK, Lapangan PJOK, Ruang Seni, Perpustakaan), generator dan editor manual otomatis mencegah 2 kelas memakai ruangan yang sama pada jam yang sama.',
         'Kartu statistik Bento di Beranda menampilkan animasi hitung-naik, mini sparklines, dan peringatan Bentrok Guru maupun Ruangan secara real-time.',
       ],
