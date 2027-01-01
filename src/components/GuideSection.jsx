@@ -13,6 +13,7 @@ import {
   FileSpreadsheet,
   QrCode,
   Building2,
+  CalendarRange,
 } from 'lucide-react';
 
 export default function GuideSection({ appVersion, buildNumber, appBuild, accent, onNavigate }) {
@@ -24,24 +25,35 @@ export default function GuideSection({ appVersion, buildNumber, appBuild, accent
       steps: [
         'Buka tab Guru → isi nama guru, mapel, kode singkat, No. WA (+628...), target JP/minggu, batas JP/hari, ruangan khusus (jika ada), serta kelas yang diampu.',
         'Atau gunakan tombol Simulasi 24 Rombel (uji cepat struktur mapel VII-A s/d IX-H), Template Excel (.xlsx) / Import Excel langsung dari file Dapodik/Kurikulum, maupun Import CSV untuk memasukkan puluhan guru sekaligus.',
-        'Masuk ke tab Jadwal → pilih Semester, Jumlah Hari (5 atau 6 hari), batas jam Jumat, serta centang Kunci Upacara/Pramuka bila perlu.',
-        'Klik Generate untuk menyusun jadwal seluruh rombel tanpa bentrok guru maupun ruangan secara otomatis, lalu gunakan tombol Rapikan Gap untuk memadatkan jam kosong di tengah kelas & mengurangi jeda tunggu guru.',
+        'Masuk ke tab Jadwal atau klik pill Periode di header → pilih Tahun Pelajaran & Semester (Ganjil/Genap), Jumlah Hari (5 atau 6 hari), batas jam Jumat, serta centang Kunci Upacara/Pramuka bila perlu.',
+        'Seret & lepas (Drag-and-Drop) kartu jadwal langsung di tampilan Per Kelas: sel target otomatis menyala hijau (aman) atau merah (bentrok guru/ruangan).',
+        'Klik Generate untuk menyusun jadwal seluruh rombel tanpa bentrok guru maupun ruangan secara otomatis (0 bentrok memicu perayaan confetti), lalu gunakan Rapikan Gap untuk memadatkan jadwal.',
         'Klik Shift & Ekskul di tab Jadwal untuk mengatur jenjang kelas Shift Pagi/Siang serta jadwal ekstrakurikuler sore.',
       ],
     },
     {
+      icon: CalendarRange,
+      title: '2. Lintas Semester & Tahun Pelajaran + Preset Tema',
+      badge: 'Baru v3.0.0',
+      steps: [
+        'Klik pill Periode di Header atas atau tombol Periode di tab Jadwal untuk membuka Manajer Lintas Semester & Tahun Pelajaran.',
+        'Setiap periode menyimpan Jadwal, Master Guru, Daftar Rombel, Jadwal Ujian, & Log Piket secara terpisah sehingga arsip tahun/semester lama tidak pernah tertimpa.',
+        'Gunakan 1-Klik Transisi Periode Berikutnya untuk membawa Master Guru & Rombel atau menyalin penuh jadwal dari semester sebelumnya, lalu pilih 4 Preset Tema Instan atau unduh Kartu Ringkasan PNG dari Beranda.',
+      ],
+    },
+    {
       icon: Building2,
-      title: '2. Aturan Bobot JP/Hari & Anti-Bentrok Ruangan Khusus',
-      badge: 'Baru v2.2.0',
+      title: '3. Aturan Bobot JP/Hari & Anti-Bentrok Ruangan Khusus',
+      badge: 'Anti-Bentrok',
       steps: [
         'Setiap guru memiliki pengaturan Maks. JP per Hari per Kelas (bawaan 2 JP/hari) agar mapel yang sama tidak menumpuk berlebihan di satu hari.',
         'Jika guru memakai Ruangan Khusus (Lab IPA, Lab TIK, Lapangan PJOK, Ruang Seni, Perpustakaan), generator dan editor manual otomatis mencegah 2 kelas memakai ruangan yang sama pada jam yang sama.',
-        'Kartu statistik di Beranda dan modal slot menampilkan peringatan Bentrok Guru maupun Bentrok Ruangan secara real-time.',
+        'Kartu statistik Bento di Beranda menampilkan animasi hitung-naik, mini sparklines, dan peringatan Bentrok Guru maupun Ruangan secara real-time.',
       ],
     },
     {
       icon: FileSpreadsheet,
-      title: '3. Ekspor Excel (.xlsx) 3-Sheet & Cetak Kop Surat Resmi',
+      title: '4. Ekspor Excel (.xlsx) 3-Sheet & Cetak Kop Surat Resmi',
       badge: 'Ekspor & Cetak',
       steps: [
         'Klik tombol Excel (.xlsx) di tab Jadwal untuk mengunduh workbook 3 sheet sekaligus, serta tombol Rekap Kelebihan JP (.xlsx) di tab Guru atau Piket untuk laporan kelebihan/kekurangan JP & log inval bulanan.',
@@ -53,7 +65,7 @@ export default function GuideSection({ appVersion, buildNumber, appBuild, accent
     },
     {
       icon: QrCode,
-      title: '4. Tautan Publik Per Kelas/Guru, QR Code & Mode Baca Publik',
+      title: '5. Tautan Publik Per Kelas/Guru, QR Code & Mode Baca Publik',
       badge: 'Berbagi Aman',
       steps: [
         'Beralih antara Mode Admin (edit penuh) dan Mode Baca Publik (hanya baca untuk guru/siswa) lewat tombol peran di header atau laci Lainnya.',
@@ -63,7 +75,7 @@ export default function GuideSection({ appVersion, buildNumber, appBuild, accent
     },
     {
       icon: Users,
-      title: '5. Deteksi Guru Kosong & Broadcast WhatsApp (+628)',
+      title: '6. Deteksi Guru Kosong & Broadcast WhatsApp (+628)',
       badge: 'Komunikasi',
       steps: [
         'Di tab Jadwal tersedia panel Deteksi Guru Kosong Real-Time: pilih Hari dan Jam ke- untuk melihat daftar guru yang tidak mengajar/izin.',
@@ -74,7 +86,7 @@ export default function GuideSection({ appVersion, buildNumber, appBuild, accent
     },
     {
       icon: Calendar,
-      title: '6. Kalender 1 Bulan, Notifikasi Lonceng & Pintasan Keyboard',
+      title: '7. Kalender 1 Bulan, AI Ctrl+K, Tur Spotlight & PWA Multi-Device',
       badge: 'Produktivitas',
       steps: [
         'Di Beranda tersedia panel Live "Sekarang Mengajar Siapa?" yang memantau jam KBM berjalan secara real-time sekaligus tombol Bel Sekolah Otomatis & Suara Pengumuman TTS Bahasa Indonesia.',
@@ -83,7 +95,7 @@ export default function GuideSection({ appVersion, buildNumber, appBuild, accent
         'Di tab Pengaturan tersedia kustomisasi teks pengumuman bel TTS ({jam} / {label}), unggah audio bel/lagu MP3 lokal (maks. 1 MB), serta opsi Cloud Sync Sekolah (Supabase REST opsional).',
         'Kalender 1 bulan interaktif tampil langsung di bawah kartu statistik Beranda; klik tanggal untuk melihat/menambah agenda (Admin) atau membaca detail (Publik).',
         'Agenda baru menyalakan badge merah berkedip pada Gelembung WA dan Lonceng Topbar.',
-        'Pintasan: Ctrl + K (Pencarian Cepat), Alt + H (Hidup/Matikan Tooltip Hover Menu), dan sakelar Mode Gelap/Terang.',
+        'Pintasan: Ctrl + K (Pencarian Cepat & AI Query seperti "kosong senin jam 2" / "pindah genap"), Alt + H (Tooltip Hover), dan tombol Tur di Beranda untuk panduan sorot interaktif.',
         'Klik tombol Instal App di header atau menu Lainnya untuk memasang JadwalPro sebagai aplikasi native di HP Android, iPhone/iPad, Tablet, Windows, maupun Mac.',
       ],
     },
@@ -98,7 +110,7 @@ export default function GuideSection({ appVersion, buildNumber, appBuild, accent
           </div>
           <h2 className="text-xl font-black">Panduan Lengkap Penggunaan Aplikasi</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Versi v{appVersion} • Build ke-{buildNumber || '?'} ({appBuild}) • Standar PAKETAPLIKASI.MD (15 Pilar)
+            Versi v{appVersion} • Build ke-{buildNumber || '?'} ({appBuild}) • Standar PAKETAPLIKASI.MD (25 Pilar)
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

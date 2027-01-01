@@ -1,8 +1,15 @@
-export const APP_VERSION = '2.9.1';
-export const BUILD_NUMBER = 12;
-export const APP_BUILD = '20261231-12';
+export const APP_VERSION = '3.0.0';
+export const BUILD_NUMBER = 13;
+export const APP_BUILD = '20270101-13';
 
 export const CHANGELOG_HISTORY = [
+  {
+    version: '3.0.0',
+    buildNumber: 13,
+    build: '20270101-13',
+    date: '01 Jan 2027',
+    summary: 'Arsitektur Lintas Semester & Tahun Pelajaran (Manajer Periode & Arsip Terpisah), KPI Sparklines Animasi, Confetti 0 Bentrok, Kartu Ringkasan PNG, Tur Interaktif Spotlight, Drag-and-Drop Anti-Bentrok Live, AI Query Ctrl+K, & 4 Preset Tema Instan (25 Pilar PAKETAPLIKASI.MD).',
+  },
   {
     version: '2.9.1',
     buildNumber: 12,
@@ -199,6 +206,58 @@ export const ACCENTS = {
     btn: 'bg-rose-600 hover:bg-rose-700',
     text: 'text-rose-500',
     pill: 'bg-rose-500/20 text-rose-600 dark:text-rose-300 border-rose-500/40',
+  },
+};
+
+export const DEFAULT_SCHOOL_YEARS = ['2025/2026', '2026/2027', '2027/2028', '2028/2029'];
+
+export function getNextAcademicPeriod(schoolYear, semester) {
+  if (semester === 'Ganjil') {
+    return { schoolYear, semester: 'Genap' };
+  }
+  const match = String(schoolYear || '').match(/(\d{4})\s*\/\s*(\d{4})/);
+  if (match) {
+    const y1 = Number(match[1]) + 1;
+    const y2 = Number(match[2]) + 1;
+    return { schoolYear: `${y1}/${y2}`, semester: 'Ganjil' };
+  }
+  return { schoolYear: '2027/2028', semester: 'Ganjil' };
+}
+
+export function sortPeriodKeys(keys) {
+  return [...keys].sort((a, b) => {
+    const [ay, as] = String(a).split('|');
+    const [by, bs] = String(b).split('|');
+    if (ay !== by) return by.localeCompare(ay);
+    if (as === bs) return 0;
+    return as === 'Genap' ? -1 : 1;
+  });
+}
+
+export const THEME_PRESETS = {
+  emerald_school: {
+    name: 'Emerald School',
+    desc: 'Hijau zamrud gelap modern khas akademik',
+    darkMode: true,
+    accentKey: 'teal',
+  },
+  cyber_slate: {
+    name: 'Cyber Slate',
+    desc: 'Gelap futuristik aksen indigo elektrik',
+    darkMode: true,
+    accentKey: 'indigo',
+  },
+  executive_navy: {
+    name: 'Executive Navy',
+    desc: 'Elegan kontras tajam aksen rose/coral',
+    darkMode: true,
+    accentKey: 'rose',
+  },
+  warm_paper: {
+    name: 'Warm Paper',
+    desc: 'Mode siang bersih nyaman untuk cetak & kerja lama',
+    darkMode: false,
+    accentKey: 'emerald',
   },
 };
 

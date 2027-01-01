@@ -57,6 +57,12 @@ import {
   Cloud,
   CloudUpload,
   CloudDownload,
+  CalendarRange,
+  Palette,
+  Compass,
+  Image as ImageIcon,
+  Wifi,
+  WifiOff,
 } from 'lucide-react';
 import HoverTooltipEngine from './components/HoverTooltipEngine.jsx';
 import CalendarAgendaCard from './components/CalendarAgendaCard.jsx';
@@ -67,6 +73,13 @@ import PiketInvalPanel from './components/PiketInvalPanel.jsx';
 import ScheduleAnalyticsPanel from './components/ScheduleAnalyticsPanel.jsx';
 import EkskulAndShiftPanel from './components/EkskulPanel.jsx';
 import VersionStatusAndModal from './components/VersionStatusAndModal.jsx';
+import BentoStatCard from './components/BentoStatCard.jsx';
+import SpotlightTour from './components/SpotlightTour.jsx';
+import PeriodManagerModal from './components/PeriodManagerModal.jsx';
+import {
+  launchConfettiCelebration,
+  downloadOrShareSummaryCard,
+} from './utils/celebrationAndShareCard.js';
 import { playSchoolBell, parseTimeRange } from './utils/bellAudio.js';
 import { optimizeScheduleGaps } from './utils/scheduleOptimizer.js';
 import { exportTeacherScheduleToIcs } from './utils/icsExport.js';
@@ -88,6 +101,8 @@ import {
   PERIODS,
   DEFAULT_CUSTOM_SLOTS,
   ACCENTS,
+  THEME_PRESETS,
+  DEFAULT_SCHOOL_YEARS,
   TYPING_PHRASES,
   PARTNER_LINKS,
   DEFAULT_TIME_CONFIG,
@@ -140,6 +155,10 @@ export default function App() {
   );
   const [accentKey, setAccentKey] = useState(() => loadLS('jp_accent', 'teal'));
   const accent = ACCENTS[accentKey] || ACCENTS.teal;
+  const [themePreset, setThemePreset] = useState(() => loadLS('jp_theme_preset', 'emerald_school'));
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine !== false : true
+  );
 
   const [userRole, setUserRole] = useState(initialUrl.mode);
   const isPublicMode = userRole === 'publik';
@@ -148,6 +167,8 @@ export default function App() {
   const [showOnboarding, setShowOnboarding] = useState(
     () => !isSnapshotView && !loadLS('jp_onboarded', false)
   );
+  const [showSpotlightTour, setShowSpotlightTour] = useState(false);
+  const [showPeriodManager, setShowPeriodManager] = useState(false);
   const [showCmdPalette, setShowCmdPalette] = useState(false);
   const [cmdQuery, setCmdQuery] = useState('');
   const [showDrawer, setShowDrawer] = useState(false);
@@ -169,16 +190,6 @@ export default function App() {
       ? { ...INITIAL_SCHOOL, ...initialUrl.snapshot.school }
       : loadLS('jp_school', INITIAL_SCHOOL)
   );
-  const [classes, setClasses] = useState(() =>
-    Array.isArray(initialUrl.snapshot?.classes)
-      ? initialUrl.snapshot.classes
-      : loadLS('jp_classes', DEFAULT_CLASSES)
-  );
-  const [teachers, setTeachers] = useState(() =>
-    Array.isArray(initialUrl.snapshot?.teachers)
-      ? initialUrl.snapshot.teachers
-      : loadLS('jp_teachers', DEFAULT_TEACHERS)
-  );
 
   const [schoolYear, setSchoolYear] = useState(
     () => initialUrl.snapshot?.schoolYear || loadLS('jp_year', '2026/2027')
@@ -186,6 +197,72 @@ export default function App() {
   const [semester, setSemester] = useState(
     () => initialUrl.snapshot?.semester || loadLS('jp_semester', 'Ganjil')
   );
+  const periodKey = `${schoolYear}|${semester}`;
+
+  const [schoolYears, setSchoolYears] = useState(() => {
+    const saved = loadLS('jp_school_years', DEFAULT_SCHOOL_YEARS);
+    const schedMap = loadLS('jp_schedules_by_period', {});
+    const fromSched = Object.keys(schedMap).map((k) => k.split('|')[0]).filter(Boolean);
+    return Array.from(new Set([...DEFAULT_SCHOOL_YEARS, ...(Array.isArray(saved) ? saved : []), schoolYear, ...fromSched])).sort();
+  });
+
+  const [classesByPeriod, setClassesByPeriod] = useState(() => {
+    const initYr = initialUrl.snapshot?.schoolYear || loadLS('jp_year', '2026/2027');
+    const initSem = initialUrl.snapshot?.semester || loadLS('jp_semester', 'Ganjil');
+    const initKey = `${initYr}|${initSem}`;
+    if (Array.isArray(initialUrl.snapshot?.classes)) {
+      return { [initKey]: initialUrl.snapshot.classes };
+    }
+    const savedMap = loadLS('jp_classes_by_period', null);
+    if (savedMap && typeof savedMap === 'object' && Object.keys(savedMap).length > 0) {
+      return savedMap;
+    }
+    return { [initKey]: loadLS('jp_classes', DEFAULT_CLASSES) };
+  });
+
+  const [teachersByPeriod, setTeachersByPeriod] = useState(() => {
+    const initYr = initialUrl.snapshot?.schoolYear || loadLS('jp_year', '2026/2027');
+    const initSem = initialUrl.snapshot?.semester || loadLS('jp_semester', 'Ganjil');
+    const initKey = `${initYr}|${initSem}`;
+    if (Array.isArray(initialUrl.snapshot?.teachers)) {
+      return { [initKey]: initialUrl.snapshot.teachers };
+    }
+    const savedMap = loadLS('jp_teachers_by_period', null);
+    if (savedMap && typeof savedMap === 'object' && Object.keys(savedMap).length > 0) {
+      return savedMap;
+    }
+    return { [initKey]: loadLS('jp_teachers', DEFAULT_TEACHERS) };
+  });
+
+  const classes = useMemo(() => {
+    if (Array.isArray(classesByPeriod[periodKey])) return classesByPeriod[periodKey];
+    const firstKey = Object.keys(classesByPeriod)[0];
+    return (firstKey && Array.isArray(classesByPeriod[firstKey])) ? classesByPeriod[firstKey] : DEFAULT_CLASSES;
+  }, [classesByPeriod, periodKey]);
+
+  const teachers = useMemo(() => {
+    if (Array.isArray(teachersByPeriod[periodKey])) return teachersByPeriod[periodKey];
+    const firstKey = Object.keys(teachersByPeriod)[0];
+    return (firstKey && Array.isArray(teachersByPeriod[firstKey])) ? teachersByPeriod[firstKey] : DEFAULT_TEACHERS;
+  }, [teachersByPeriod, periodKey]);
+
+  const setClasses = (updater) => {
+    if (isPublicMode) return;
+    setClassesByPeriod((prev) => {
+      const current = Array.isArray(prev[periodKey]) ? prev[periodKey] : classes;
+      const next = typeof updater === 'function' ? updater(current) : updater;
+      return { ...prev, [periodKey]: next };
+    });
+  };
+
+  const setTeachers = (updater) => {
+    if (isPublicMode) return;
+    setTeachersByPeriod((prev) => {
+      const current = Array.isArray(prev[periodKey]) ? prev[periodKey] : teachers;
+      const next = typeof updater === 'function' ? updater(current) : updater;
+      return { ...prev, [periodKey]: next };
+    });
+  };
   const [daysCount, setDaysCount] = useState(
     () => initialUrl.snapshot?.daysCount || loadLS('jp_days_count', 6)
   );
@@ -217,7 +294,6 @@ export default function App() {
   );
   const [newCustomSlotInput, setNewCustomSlotInput] = useState('');
 
-  const periodKey = `${schoolYear}|${semester}`;
   const schedules = useMemo(
     () => (Array.isArray(schedulesByPeriod[periodKey]) ? schedulesByPeriod[periodKey] : []),
     [schedulesByPeriod, periodKey]
@@ -307,31 +383,97 @@ export default function App() {
   const [adminPin, setAdminPin] = useState(() => loadLS('jp_admin_pin', ''));
   const [showPinModal, setShowPinModal] = useState(false);
   const [pinInput, setPinInput] = useState('');
-  const [invalLogs, setInvalLogs] = useState(() => loadLS('jp_inval_logs', []));
-  const [examConfig, setExamConfig] = useState(() =>
-    loadLS('jp_exam_config', {
-      title: 'ASAS Ganjil 2026/2027',
-      days: [
-        {
-          id: 'ex1',
-          label: 'Senin, 7 Des 2026',
-          sessions: [
-            { num: 1, time: '07:30 - 09:00', subject: 'Bahasa Indonesia' },
-            { num: 2, time: '09:30 - 11:00', subject: 'Pendidikan Agama' },
-          ],
-        },
-        {
-          id: 'ex2',
-          label: 'Selasa, 8 Des 2026',
-          sessions: [
-            { num: 1, time: '07:30 - 09:00', subject: 'Matematika' },
-            { num: 2, time: '09:30 - 11:00', subject: 'IPA' },
-          ],
-        },
-      ],
-    })
+  const [invalByPeriod, setInvalByPeriod] = useState(() => {
+    const initYr = initialUrl.snapshot?.schoolYear || loadLS('jp_year', '2026/2027');
+    const initSem = initialUrl.snapshot?.semester || loadLS('jp_semester', 'Ganjil');
+    const initKey = `${initYr}|${initSem}`;
+    const savedMap = loadLS('jp_inval_by_period', null);
+    if (savedMap && typeof savedMap === 'object' && Object.keys(savedMap).length > 0) {
+      return savedMap;
+    }
+    return { [initKey]: loadLS('jp_inval_logs', []) };
+  });
+
+  const DEFAULT_EXAM_CFG = {
+    title: 'ASAS Ganjil 2026/2027',
+    days: [
+      {
+        id: 'ex1',
+        label: 'Senin, 7 Des 2026',
+        sessions: [
+          { num: 1, time: '07:30 - 09:00', subject: 'Bahasa Indonesia' },
+          { num: 2, time: '09:30 - 11:00', subject: 'Pendidikan Agama' },
+        ],
+      },
+      {
+        id: 'ex2',
+        label: 'Selasa, 8 Des 2026',
+        sessions: [
+          { num: 1, time: '07:30 - 09:00', subject: 'Matematika' },
+          { num: 2, time: '09:30 - 11:00', subject: 'IPA' },
+        ],
+      },
+    ],
+  };
+
+  const [examByPeriod, setExamByPeriod] = useState(() => {
+    const initYr = initialUrl.snapshot?.schoolYear || loadLS('jp_year', '2026/2027');
+    const initSem = initialUrl.snapshot?.semester || loadLS('jp_semester', 'Ganjil');
+    const initKey = `${initYr}|${initSem}`;
+    const savedMap = loadLS('jp_exam_by_period', null);
+    if (savedMap && typeof savedMap === 'object' && Object.keys(savedMap).length > 0) {
+      return savedMap;
+    }
+    return {
+      [initKey]: {
+        config: loadLS('jp_exam_config', DEFAULT_EXAM_CFG),
+        assignments: loadLS('jp_exam_assignments', {}),
+      },
+    };
+  });
+
+  const invalLogs = useMemo(
+    () => (Array.isArray(invalByPeriod[periodKey]) ? invalByPeriod[periodKey] : []),
+    [invalByPeriod, periodKey]
   );
-  const [examAssignments, setExamAssignments] = useState(() => loadLS('jp_exam_assignments', {}));
+  const setInvalLogs = (updater) => {
+    if (isPublicMode) return;
+    setInvalByPeriod((prev) => {
+      const current = Array.isArray(prev[periodKey]) ? prev[periodKey] : [];
+      const next = typeof updater === 'function' ? updater(current) : updater;
+      return { ...prev, [periodKey]: next };
+    });
+  };
+
+  const examConfig = useMemo(
+    () =>
+      examByPeriod[periodKey]?.config || {
+        ...DEFAULT_EXAM_CFG,
+        title: `Penilaian ${semester} ${schoolYear}`,
+      },
+    [examByPeriod, periodKey, semester, schoolYear]
+  );
+  const setExamConfig = (updater) => {
+    if (isPublicMode) return;
+    setExamByPeriod((prev) => {
+      const cur = prev[periodKey] || { config: examConfig, assignments: {} };
+      const nextCfg = typeof updater === 'function' ? updater(cur.config) : updater;
+      return { ...prev, [periodKey]: { ...cur, config: nextCfg } };
+    });
+  };
+
+  const examAssignments = useMemo(
+    () => examByPeriod[periodKey]?.assignments || {},
+    [examByPeriod, periodKey]
+  );
+  const setExamAssignments = (updater) => {
+    if (isPublicMode) return;
+    setExamByPeriod((prev) => {
+      const cur = prev[periodKey] || { config: examConfig, assignments: {} };
+      const nextAss = typeof updater === 'function' ? updater(cur.assignments || {}) : updater;
+      return { ...prev, [periodKey]: { ...cur, assignments: nextAss } };
+    });
+  };
   const [cloudCfg, setCloudCfg] = useState(() =>
     loadLS('jp_cloud_cfg', {
       supabaseUrl: '',
@@ -528,6 +670,7 @@ export default function App() {
     try {
       localStorage.setItem('jp_dark', JSON.stringify(darkMode));
       localStorage.setItem('jp_accent', JSON.stringify(accentKey));
+      localStorage.setItem('jp_theme_preset', JSON.stringify(themePreset));
       localStorage.setItem('jp_hover_tips', JSON.stringify(hoverTipsEnabled));
       localStorage.setItem('jp_bell_enabled', JSON.stringify(bellEnabled));
       localStorage.setItem('jp_tts_enabled', JSON.stringify(ttsEnabled));
@@ -536,13 +679,18 @@ export default function App() {
       localStorage.setItem('jp_ekskul_list', JSON.stringify(ekskulList));
       localStorage.setItem('jp_admin_pin', JSON.stringify(adminPin));
       localStorage.setItem('jp_inval_logs', JSON.stringify(invalLogs));
+      localStorage.setItem('jp_inval_by_period', JSON.stringify(invalByPeriod));
       localStorage.setItem('jp_exam_config', JSON.stringify(examConfig));
       localStorage.setItem('jp_exam_assignments', JSON.stringify(examAssignments));
+      localStorage.setItem('jp_exam_by_period', JSON.stringify(examByPeriod));
       localStorage.setItem('jp_cloud_cfg', JSON.stringify(cloudCfg));
       localStorage.setItem('jp_role_mode', JSON.stringify(userRole));
       localStorage.setItem('jp_school', JSON.stringify(school));
       localStorage.setItem('jp_classes', JSON.stringify(classes));
+      localStorage.setItem('jp_classes_by_period', JSON.stringify(classesByPeriod));
       localStorage.setItem('jp_teachers', JSON.stringify(teachers));
+      localStorage.setItem('jp_teachers_by_period', JSON.stringify(teachersByPeriod));
+      localStorage.setItem('jp_school_years', JSON.stringify(schoolYears));
       localStorage.setItem('jp_year', JSON.stringify(schoolYear));
       localStorage.setItem('jp_semester', JSON.stringify(semester));
       localStorage.setItem('jp_days_count', JSON.stringify(daysCount));
@@ -563,6 +711,7 @@ export default function App() {
     isSnapshotView,
     darkMode,
     accentKey,
+    themePreset,
     hoverTipsEnabled,
     bellEnabled,
     ttsEnabled,
@@ -571,13 +720,18 @@ export default function App() {
     ekskulList,
     adminPin,
     invalLogs,
+    invalByPeriod,
     examConfig,
     examAssignments,
+    examByPeriod,
     cloudCfg,
     userRole,
     school,
     classes,
+    classesByPeriod,
     teachers,
+    teachersByPeriod,
+    schoolYears,
     schoolYear,
     semester,
     daysCount,
@@ -592,6 +746,30 @@ export default function App() {
     readAgendaIds,
     customSlots,
   ]);
+
+  // Monitor Online/Offline Status & Keep Selected Class/Teacher Valid Across Periods
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (classes.length > 0 && !classes.includes(selectedClass)) {
+      setSelectedClass(classes[0]);
+    }
+  }, [classes, selectedClass]);
+
+  useEffect(() => {
+    if (teachers.length > 0 && !teachers.some((t) => t.id === selectedTeacherId)) {
+      setSelectedTeacherId(teachers[0].id);
+    }
+  }, [teachers, selectedTeacherId]);
 
   // Derived stats
   const teacherJpMap = useMemo(() => {
@@ -831,7 +1009,165 @@ export default function App() {
       return;
     }
     setSchedules(nextSchedules);
+    const conflictCheck = new Set();
+    let hasConflict = false;
+    nextSchedules.forEach((s) => {
+      if (!s.teacherId || s.isFixedEvent) return;
+      const k = `${s.day}|${s.period}|${s.teacherId}`;
+      if (conflictCheck.has(k)) hasConflict = true;
+      conflictCheck.add(k);
+    });
+    if (!hasConflict && nextSchedules.length > 0) {
+      launchConfettiCelebration();
+    }
     showToast(`Berhasil merapikan ${movedCount} slot agar jadwal lebih padat tanpa bentrok!`, 'success');
+  };
+
+  // Multi-Period Manager (Lintas Semester & Tahun Pelajaran)
+  const handleAddSchoolYear = (newYr) => {
+    const clean = String(newYr || '').trim();
+    if (!clean) return;
+    setSchoolYears((prev) => Array.from(new Set([...prev, clean])).sort());
+    handleSwitchPeriod(clean, semester, 'carry_master');
+  };
+
+  const handleSwitchPeriod = (nextYear, nextSem, cloneMode = 'carry_master') => {
+    const targetYear = String(nextYear || schoolYear).trim();
+    const targetSem = nextSem === 'Genap' ? 'Genap' : 'Ganjil';
+    const nextKey = `${targetYear}|${targetSem}`;
+    if (nextKey === periodKey) return;
+
+    setSchoolYears((prev) => Array.from(new Set([...prev, targetYear])).sort());
+
+    const curClasses = [...classes];
+    const curTeachers = teachers.map((t) => ({
+      ...t,
+      assignedClasses: [...(t.assignedClasses || [])],
+      unavailableDays: [...(t.unavailableDays || [])],
+    }));
+    const curSchedules = schedules.map((s) => ({ ...s }));
+
+    setClassesByPeriod((prev) => {
+      const next = { ...prev, [periodKey]: prev[periodKey] || curClasses };
+      if (!isPublicMode) {
+        if (cloneMode === 'fresh') {
+          next[nextKey] = [...DEFAULT_CLASSES];
+        } else if (cloneMode === 'clone_all' || !Array.isArray(next[nextKey])) {
+          next[nextKey] = [...curClasses];
+        }
+      }
+      return next;
+    });
+
+    setTeachersByPeriod((prev) => {
+      const next = { ...prev, [periodKey]: prev[periodKey] || curTeachers };
+      if (!isPublicMode) {
+        if (cloneMode === 'fresh') {
+          next[nextKey] = [];
+        } else if (cloneMode === 'clone_all' || !Array.isArray(next[nextKey])) {
+          next[nextKey] = curTeachers.map((t) => ({
+            ...t,
+            assignedClasses: [...(t.assignedClasses || [])],
+            unavailableDays: [...(t.unavailableDays || [])],
+          }));
+        }
+      }
+      return next;
+    });
+
+    if (!isPublicMode) {
+      if (cloneMode === 'clone_all') {
+        setSchedulesByPeriod((prev) => ({ ...prev, [nextKey]: curSchedules }));
+      } else if (cloneMode === 'fresh') {
+        setSchedulesByPeriod((prev) => ({ ...prev, [nextKey]: [] }));
+      }
+    }
+
+    setScheduleHistory([]);
+    setSchoolYear(targetYear);
+    setSemester(targetSem);
+    showToast(`Periode aktif: ${targetYear} • Semester ${targetSem}`, 'success');
+  };
+
+  const handleClonePeriodData = (sourceKey) => {
+    if (isPublicMode) return;
+    const srcSched = schedulesByPeriod[sourceKey];
+    const srcTeachers = teachersByPeriod[sourceKey];
+    const srcClasses = classesByPeriod[sourceKey];
+    if (Array.isArray(srcClasses)) setClasses([...srcClasses]);
+    if (Array.isArray(srcTeachers)) {
+      setTeachers(
+        srcTeachers.map((t) => ({
+          ...t,
+          assignedClasses: [...(t.assignedClasses || [])],
+          unavailableDays: [...(t.unavailableDays || [])],
+        }))
+      );
+    }
+    if (Array.isArray(srcSched)) {
+      setSchedules(srcSched.map((s) => ({ ...s })));
+    }
+    showToast(`Master guru, rombel & jadwal disalin dari ${sourceKey.replace('|', ' - ')}.`, 'success');
+  };
+
+  const handleDeletePeriodArchive = (targetKey) => {
+    if (isPublicMode || targetKey === periodKey) return;
+    const prevSched = schedulesByPeriod;
+    const prevTeach = teachersByPeriod;
+    const prevCls = classesByPeriod;
+    setSchedulesByPeriod((p) => {
+      const n = { ...p };
+      delete n[targetKey];
+      return n;
+    });
+    setTeachersByPeriod((p) => {
+      const n = { ...p };
+      delete n[targetKey];
+      return n;
+    });
+    setClassesByPeriod((p) => {
+      const n = { ...p };
+      delete n[targetKey];
+      return n;
+    });
+    showToast(`Arsip ${targetKey.replace('|', ' - ')} dihapus.`, 'info', () => {
+      setSchedulesByPeriod(prevSched);
+      setTeachersByPeriod(prevTeach);
+      setClassesByPeriod(prevCls);
+      setToast(null);
+    });
+  };
+
+  const handleSelectThemePreset = (presetKey) => {
+    const preset = THEME_PRESETS[presetKey];
+    if (!preset) return;
+    setThemePreset(presetKey);
+    setDarkMode(preset.darkMode);
+    setAccentKey(preset.accentKey);
+    showToast(`Tema "${preset.name}" diterapkan!`, 'success');
+  };
+
+  const handleDownloadSummaryCard = async () => {
+    try {
+      const outcome = await downloadOrShareSummaryCard({
+        school,
+        schoolYear,
+        semester,
+        classCount: classes.length,
+        teacherCount: teachers.length,
+        conflictCount,
+        completionPct,
+        agendaCount: agendas.length,
+      });
+      showToast(
+        outcome === 'shared'
+          ? 'Kartu Ringkasan dibagikan!'
+          : 'Kartu Ringkasan (PNG) berhasil diunduh!',
+        'success'
+      );
+    } catch {
+      showToast('Gagal membuat Kartu Ringkasan PNG.', 'error');
+    }
   };
 
   const handleExportTeacherIcs = (teacher) => {
@@ -910,7 +1246,12 @@ export default function App() {
         payload: {
           school,
           classes,
+          classesByPeriod,
           teachers,
+          teachersByPeriod,
+          schoolYears,
+          schoolYear,
+          semester,
           schedulesByPeriod,
           agendas,
           timeConfig,
@@ -919,7 +1260,9 @@ export default function App() {
           customSlots,
           examConfig,
           examAssignments,
+          examByPeriod,
           invalLogs,
+          invalByPeriod,
         },
       });
       setCloudCfg((c) => ({ ...c, lastSync: new Date().toLocaleString('id-ID') }));
@@ -941,17 +1284,24 @@ export default function App() {
       });
       const p = row.payload;
       if (p.school) setSchool(p.school);
-      if (Array.isArray(p.classes)) setClasses(p.classes);
-      if (Array.isArray(p.teachers)) setTeachers(p.teachers);
+      if (Array.isArray(p.schoolYears)) setSchoolYears(p.schoolYears);
+      if (p.classesByPeriod) setClassesByPeriod(p.classesByPeriod);
+      else if (Array.isArray(p.classes)) setClasses(p.classes);
+      if (p.teachersByPeriod) setTeachersByPeriod(p.teachersByPeriod);
+      else if (Array.isArray(p.teachers)) setTeachers(p.teachers);
       if (p.schedulesByPeriod) setSchedulesByPeriod(p.schedulesByPeriod);
       if (Array.isArray(p.agendas)) setAgendas(p.agendas);
       if (p.timeConfig) setTimeConfig(p.timeConfig);
       if (p.periodTimes) setPeriodTimes(p.periodTimes);
       if (p.breakAfter) setBreakAfter(p.breakAfter);
       if (Array.isArray(p.customSlots)) setCustomSlots(p.customSlots);
-      if (p.examConfig) setExamConfig(p.examConfig);
-      if (p.examAssignments) setExamAssignments(p.examAssignments);
-      if (Array.isArray(p.invalLogs)) setInvalLogs(p.invalLogs);
+      if (p.examByPeriod) setExamByPeriod(p.examByPeriod);
+      else {
+        if (p.examConfig) setExamConfig(p.examConfig);
+        if (p.examAssignments) setExamAssignments(p.examAssignments);
+      }
+      if (p.invalByPeriod) setInvalByPeriod(p.invalByPeriod);
+      else if (Array.isArray(p.invalLogs)) setInvalLogs(p.invalLogs);
       setCloudCfg((c) => ({ ...c, lastSync: new Date().toLocaleString('id-ID') }));
       showToast('Data terbaru berhasil ditarik dari Cloud!', 'success');
     } catch (err) {
@@ -1124,6 +1474,38 @@ export default function App() {
     window.open(url, '_blank', 'noopener,noreferrer');
   };
 
+  const getDragTargetStatus = (targetDay, targetPeriod, targetClass) => {
+    if (!draggedSlot) return null;
+    if (targetDay === 'Jumat' && targetPeriod > fridayMaxPeriod) return 'blocked';
+    const { day: srcDay, period: srcPeriod, className: srcClass } = draggedSlot;
+    if (srcDay === targetDay && srcPeriod === targetPeriod && srcClass === targetClass) return 'self';
+
+    const srcItem = schedules.find((s) => s.day === srcDay && s.period === srcPeriod && s.className === srcClass);
+    const tgtItem = schedules.find((s) => s.day === targetDay && s.period === targetPeriod && s.className === targetClass);
+
+    const checkTeacherConflict = (item, d, p, cls) => {
+      if (!item || item.isFixedEvent || !item.teacherId) return false;
+      const tConf = schedules.some(
+        (s) => s.day === d && s.period === p && s.teacherId === item.teacherId && s.className !== cls && s.className !== srcClass && !s.isFixedEvent
+      );
+      if (tConf) return true;
+      const tc = teachers.find((t) => t.id === item.teacherId);
+      if (tc && isSpecialRoom(tc.room)) {
+        const rConf = schedules.some((s) => {
+          if (s.day !== d || s.period !== p || s.className === cls || s.className === srcClass || s.isFixedEvent) return false;
+          const ot = teachers.find((x) => x.id === s.teacherId);
+          return ot && isSpecialRoom(ot.room) && ot.room.trim().toLowerCase() === tc.room.trim().toLowerCase();
+        });
+        if (rConf) return true;
+      }
+      return false;
+    };
+
+    const srcConflict = checkTeacherConflict(srcItem, targetDay, targetPeriod, targetClass);
+    const tgtConflict = checkTeacherConflict(tgtItem, srcDay, srcPeriod, srcClass);
+    return srcConflict || tgtConflict ? 'conflict' : 'safe';
+  };
+
   const handleDropSlot = (targetDay, targetPeriod, targetClass) => {
     if (isPublicMode || !draggedSlot) return;
     if (targetDay === 'Jumat' && targetPeriod > fridayMaxPeriod) {
@@ -1135,6 +1517,7 @@ export default function App() {
       setDraggedSlot(null);
       return;
     }
+    const status = getDragTargetStatus(targetDay, targetPeriod, targetClass);
     setSchedules((prev) => {
       const srcItem = prev.find((s) => s.day === srcDay && s.period === srcPeriod && s.className === srcClass);
       const tgtItem = prev.find((s) => s.day === targetDay && s.period === targetPeriod && s.className === targetClass);
@@ -1148,7 +1531,11 @@ export default function App() {
       return rest;
     });
     setDraggedSlot(null);
-    showToast('Posisi jadwal berhasil ditukar!', 'success');
+    if (status === 'conflict') {
+      showToast('Posisi ditukar dengan peringatan bentrok guru/ruangan!', 'error');
+    } else {
+      showToast('Posisi jadwal aman ditukar (0 bentrok)!', 'success');
+    }
   };
 
   // Class CRUD
@@ -1446,7 +1833,27 @@ export default function App() {
     runPass(false);
 
     setSchedules(next);
-    showToast(`Jadwal ${schoolYear} (${semester}) anti-bentrok guru & ruangan siap!`, 'success');
+    const tSeen = new Set();
+    const rSeen = new Set();
+    let genConflicts = 0;
+    next.forEach((s) => {
+      if (!s.teacherId || s.isFixedEvent) return;
+      const tk = `${s.day}|${s.period}|${s.teacherId}`;
+      if (tSeen.has(tk)) genConflicts += 1;
+      tSeen.add(tk);
+      const tc = teachers.find((t) => t.id === s.teacherId);
+      if (tc && isSpecialRoom(tc.room)) {
+        const rk = `${s.day}|${s.period}|${tc.room.trim().toLowerCase()}`;
+        if (rSeen.has(rk)) genConflicts += 1;
+        rSeen.add(rk);
+      }
+    });
+    if (next.length > 0 && genConflicts === 0) {
+      launchConfettiCelebration();
+      showToast(`Mantap! Jadwal ${schoolYear} (${semester}) siap dengan 0 bentrok!`, 'success');
+    } else {
+      showToast(`Jadwal ${schoolYear} (${semester}) anti-bentrok guru & ruangan siap!`, 'success');
+    }
   };
 
   const handleToggleLockSlot = (day, period, className) => {
@@ -1617,16 +2024,33 @@ export default function App() {
   // Backup JSON
   const handleExportJSON = () => {
     const data = JSON.stringify(
-      { school, classes, teachers, schedulesByPeriod, agendas, timeConfig, periodTimes, breakAfter, customSlots },
+      {
+        school,
+        schoolYears,
+        schoolYear,
+        semester,
+        classes,
+        classesByPeriod,
+        teachers,
+        teachersByPeriod,
+        schedulesByPeriod,
+        examByPeriod,
+        invalByPeriod,
+        agendas,
+        timeConfig,
+        periodTimes,
+        breakAfter,
+        customSlots,
+      },
       null,
       2
     );
     const blob = new Blob([data], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `backup-jadwalpro-${schoolYear.replace('/', '-')}.json`;
+    a.download = `backup-jadwalpro-semua-periode-${schoolYear.replace('/', '-')}.json`;
     a.click();
-    showToast('Backup JSON diunduh.', 'success');
+    showToast('Backup JSON lengkap lintas periode diunduh.', 'success');
   };
 
   const handleImportJSON = (e) => {
@@ -1637,9 +2061,14 @@ export default function App() {
       try {
         const parsed = JSON.parse(ev.target.result);
         if (parsed.school) setSchool(parsed.school);
-        if (Array.isArray(parsed.classes)) setClasses(parsed.classes);
-        if (Array.isArray(parsed.teachers)) setTeachers(parsed.teachers);
+        if (Array.isArray(parsed.schoolYears)) setSchoolYears(parsed.schoolYears);
+        if (parsed.classesByPeriod) setClassesByPeriod(parsed.classesByPeriod);
+        else if (Array.isArray(parsed.classes)) setClasses(parsed.classes);
+        if (parsed.teachersByPeriod) setTeachersByPeriod(parsed.teachersByPeriod);
+        else if (Array.isArray(parsed.teachers)) setTeachers(parsed.teachers);
         if (parsed.schedulesByPeriod) setSchedulesByPeriod(parsed.schedulesByPeriod);
+        if (parsed.examByPeriod) setExamByPeriod(parsed.examByPeriod);
+        if (parsed.invalByPeriod) setInvalByPeriod(parsed.invalByPeriod);
         if (Array.isArray(parsed.agendas)) setAgendas(parsed.agendas);
         if (parsed.timeConfig) setTimeConfig(parsed.timeConfig);
         if (parsed.periodTimes) setPeriodTimes(parsed.periodTimes);
@@ -1727,8 +2156,76 @@ export default function App() {
     );
   };
 
-  // Command Palette Items
+  // Command Palette Items + AI Smart Query Parser (Pilar 24)
+  const smartAiSuggestions = useMemo(() => {
+    const q = cmdQuery.trim().toLowerCase();
+    if (!q) return [];
+    const results = [];
+
+    // 1. Tanya guru kosong ("kosong senin jam 3" atau "kosong selasa")
+    const dayHit = activeDays.find((d) => q.includes(d.toLowerCase()));
+    const periodMatch = q.match(/jam\s*(\d+)|(\d+)/);
+    if (q.includes('kosong') || dayHit) {
+      const targetDay = dayHit || freeCheckDay;
+      const targetPeriod = periodMatch ? Math.min(8, Math.max(1, Number(periodMatch[1] || periodMatch[2]))) : freeCheckPeriod;
+      const busyIds = new Set(
+        schedules.filter((s) => s.day === targetDay && s.period === targetPeriod && s.teacherId && !s.isFixedEvent).map((s) => s.teacherId)
+      );
+      const freeList = teachers.filter((t) => !busyIds.has(t.id) && !(t.unavailableDays || []).includes(targetDay));
+      results.push({
+        label: `AI: ${freeList.length} guru kosong pada ${targetDay} Jam ${targetPeriod} (${freeList.slice(0, 3).map((t) => t.code).join(', ') || '-'})`,
+        group: 'AI Pintar',
+        action: () => {
+          setActiveTab('jadwal');
+          setFreeCheckDay(targetDay);
+          setFreeCheckPeriod(targetPeriod);
+        },
+      });
+    }
+
+    // 2. Tanya tahun pelajaran / semester ("2027/2028", "genap", "ganjil", "periode")
+    const yearHit = q.match(/(20\d{2}\s*\/\s*20\d{2})/);
+    if (yearHit || q.includes('ganjil') || q.includes('genap') || q.includes('periode') || q.includes('semester')) {
+      const targetSem = q.includes('genap') ? 'Genap' : q.includes('ganjil') ? 'Ganjil' : semester;
+      const targetYr = yearHit ? yearHit[1].replace(/\s+/g, '') : schoolYear;
+      results.push({
+        label: `AI: Beralih ke Periode ${targetYr} • Semester ${targetSem}`,
+        group: 'AI Lintas Periode',
+        action: () => handleSwitchPeriod(targetYr, targetSem, 'carry_master'),
+      });
+    }
+
+    // 3. Tanya kelas ("VII-A", "VIII-B", dst)
+    const clsHit = classes.find((c) => c.toLowerCase() === q || q.includes(c.toLowerCase()));
+    if (clsHit) {
+      results.push({
+        label: `AI: Buka Jadwal Kelas ${clsHit}`,
+        group: 'AI Pintar',
+        action: () => {
+          setActiveTab('jadwal');
+          setViewMode('class');
+          setSelectedClass(clsHit);
+        },
+      });
+    }
+
+    // 4. Tanya status bentrok
+    if (q.includes('bentrok') || q.includes('konflik')) {
+      results.push({
+        label: `AI: Status saat ini ${conflictCount} bentrok (Guru: ${teacherConflicts}, Ruangan: ${roomConflicts}) — Buka Jadwal`,
+        group: 'AI Analisa',
+        action: () => setActiveTab('jadwal'),
+      });
+    }
+
+    return results;
+  }, [cmdQuery, activeDays, freeCheckDay, freeCheckPeriod, schedules, teachers, semester, schoolYear, classes, conflictCount, teacherConflicts, roomConflicts]);
+
   const cmdActions = [
+    ...smartAiSuggestions,
+    { label: 'Kelola Lintas Semester & Tahun Pelajaran', group: 'Periode', action: () => setShowPeriodManager(true) },
+    { label: 'Mulai Tur Interaktif (Spotlight)', group: 'Bantuan', action: () => { setActiveTab('beranda'); setShowSpotlightTour(true); } },
+    { label: 'Unduh Kartu Ringkasan Visual (PNG)', group: 'Ekspor', action: handleDownloadSummaryCard },
     { label: 'Buka Beranda', group: 'Navigasi', action: () => setActiveTab('beranda') },
     { label: 'Buka Jadwal Pelajaran', group: 'Navigasi', action: () => setActiveTab('jadwal') },
     { label: 'Buka Guru Piket & Inval', group: 'Navigasi', action: () => setActiveTab('piket') },
@@ -1767,7 +2264,7 @@ export default function App() {
         setSelectedTeacherId(t.id);
       },
     })),
-  ].filter((item) => item.label.toLowerCase().includes(cmdQuery.toLowerCase()));
+  ].filter((item) => item.group.startsWith('AI') || item.label.toLowerCase().includes(cmdQuery.toLowerCase()));
 
   const adminWaFormatted = formatWaDisplay(school.waNumber || '+628315882350');
 
@@ -1800,6 +2297,19 @@ export default function App() {
               </div>
 
               <div className="flex items-center gap-1.5 sm:gap-2">
+                <button
+                  onClick={() => setShowPeriodManager(true)}
+                  data-tour="period"
+                  data-tip-title="Pengalih Lintas Semester & Tahun Pelajaran"
+                  data-tip-cat="Periode Aktif"
+                  data-tip-desc="Klik untuk berpindah Tahun Pelajaran, berganti Semester Ganjil/Genap, atau menyalin data antar periode."
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-2 min-h-[40px] rounded-xl text-[11px] font-bold border transition ${accent.pill}`}
+                >
+                  <CalendarRange className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden sm:inline">{schoolYear}</span>
+                  <span>{semester}</span>
+                </button>
+
                 <button
                   onClick={handleToggleRoleMode}
                   data-tip-title={isPublicMode ? 'Mode Baca Publik Aktif' : 'Mode Admin Kurikulum'}
@@ -1849,9 +2359,10 @@ export default function App() {
 
                 <button
                   onClick={() => setShowCmdPalette(true)}
-                  data-tip-title="Pencarian Cepat"
+                  data-tour="cmd-btn"
+                  data-tip-title="Pencarian Cepat & AI Query"
                   data-tip-cat="Navigasi"
-                  data-tip-desc="Cari menu, aksi otomatis, atau jadwal mengajar guru secara instan."
+                  data-tip-desc="Cari menu, jadwal guru, atau tanya cepat seperti 'kosong senin jam 2' / 'bentrok'."
                   data-tip-hint="Pintasan: Ctrl + K"
                   className="inline-flex items-center gap-1.5 px-2.5 py-2 min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
                 >
@@ -1982,15 +2493,23 @@ export default function App() {
                       Alur cepat: <b>1. Isi Data Guru & Ruangan</b> → <b>2. Generate Anti-Bentrok</b> → <b>3. Ekspor Excel / Share Link</b>.
                     </p>
                   </div>
-                  <button
-                    onClick={() => {
-                      setShowOnboarding(false);
-                      localStorage.setItem('jp_onboarded', 'true');
-                    }}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold text-white shrink-0 ${accent.btn}`}
-                  >
-                    Mengerti, Mulai
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      onClick={() => setShowSpotlightTour(true)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-teal-500/40 text-teal-600 dark:text-teal-300 hover:bg-teal-500/10 transition"
+                    >
+                      <Compass className="w-3.5 h-3.5" /> Tur Interaktif
+                    </button>
+                    <button
+                      onClick={() => {
+                        setShowOnboarding(false);
+                        localStorage.setItem('jp_onboarded', 'true');
+                      }}
+                      className={`px-4 py-2 rounded-xl text-xs font-bold text-white ${accent.btn}`}
+                    >
+                      Mengerti, Mulai
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -1998,18 +2517,44 @@ export default function App() {
               <div className="magic-border-card">
                 <div className="magic-border-inner hero-dark-banner p-6 md:p-8">
                   <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/30">
-                      <Sparkles className="w-3.5 h-3.5" /> {school.principal} • NIP {school.nip}
-                    </span>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/30">
+                        <Sparkles className="w-3.5 h-3.5" /> {school.principal} • NIP {school.nip}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-1 rounded-full bg-slate-800/80 text-slate-200 border border-slate-700">
+                        <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
+                        {isOnline ? <Wifi className="w-3 h-3 text-emerald-400" /> : <WifiOff className="w-3 h-3 text-amber-400" />}
+                        {isOnline ? 'Live Ready' : 'Mode Offline PWA'}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         onClick={() => setActiveTab('jadwal')}
+                        data-tour="hero-cta"
                         data-tip-title="Buka Jadwal Pelajaran"
                         data-tip-cat="Aksi Cepat"
                         data-tip-desc="Lihat, generate, ekspor Excel, atau bagikan link publik jadwal pelajaran."
                         className={`px-3.5 py-1.5 rounded-xl text-xs font-bold text-white ${accent.btn}`}
                       >
                         {isPublicMode ? 'Lihat Jadwal' : 'Susun Jadwal'}
+                      </button>
+                      <button
+                        onClick={() => setShowPeriodManager(true)}
+                        data-tip-title="Manajer Lintas Semester & Tahun Pelajaran"
+                        data-tip-cat="Periode"
+                        data-tip-desc="Pindah atau duplikasi data antar Semester Ganjil/Genap dan Tahun Pelajaran."
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-400/30 transition"
+                      >
+                        <CalendarRange className="w-3.5 h-3.5" /> {schoolYear} ({semester})
+                      </button>
+                      <button
+                        onClick={() => setShowSpotlightTour(true)}
+                        data-tip-title="Mulai Tur Panduan Interaktif"
+                        data-tip-cat="Panduan"
+                        data-tip-desc="Sorot elemen penting antarmuka JadwalPro langkah demi langkah."
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-slate-100 border border-white/15 transition"
+                      >
+                        <Compass className="w-3.5 h-3.5" /> Tur
                       </button>
                       <button
                         onClick={() => setActiveTab('guide')}
@@ -2067,43 +2612,96 @@ export default function App() {
                 accent={accent}
               />
 
-              {/* Statistik */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                {[
-                  { label: 'Total Kelas', val: classes.length, color: accent.text },
-                  { label: 'Total Guru', val: teachers.length, color: 'text-indigo-500' },
-                  {
-                    label: roomConflicts > 0 ? `Bentrok (G:${teacherConflicts} R:${roomConflicts})` : 'Status Bentrok',
-                    val: conflictCount,
-                    color: conflictCount > 0 ? 'text-rose-500' : 'text-emerald-500',
-                  },
-                  { label: 'Agenda Aktif', val: agendas.length, color: 'text-amber-500' },
-                ].map((stat) => (
-                  <div
-                    key={stat.label}
-                    className="rounded-2xl p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:scale-[1.02] transition"
-                  >
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">{stat.label}</p>
-                    <p className={`text-2xl font-black mt-1 ${stat.color}`}>{stat.val}</p>
+              {/* Statistik Bento KPI + Sparklines + Preset Tema & Kartu Ringkasan PNG */}
+              <div data-tour="stats" className="space-y-3">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  <BentoStatCard
+                    label="Total Rombel"
+                    value={classes.length}
+                    subLabel={`Periode ${schoolYear} (${semester})`}
+                    colorClass={accent.text}
+                    strokeHex="#14b8a6"
+                    sparkPoints={[12, 16, 18, 20, 22, classes.length]}
+                  />
+                  <BentoStatCard
+                    label="Total Guru"
+                    value={teachers.length}
+                    subLabel={`Kelengkapan Jadwal ${completionPct}%`}
+                    colorClass="text-indigo-500"
+                    strokeHex="#818cf8"
+                    sparkPoints={[18, 24, 28, 32, 36, Math.max(10, teachers.length)]}
+                    progressPct={completionPct}
+                  />
+                  <BentoStatCard
+                    label={roomConflicts > 0 ? `Bentrok (G:${teacherConflicts} R:${roomConflicts})` : 'Status Bentrok'}
+                    value={conflictCount}
+                    subLabel={conflictCount === 0 ? 'Aman 0 Bentrok Guru & Ruang' : 'Klik Jadwal untuk periksa'}
+                    colorClass={conflictCount > 0 ? 'text-rose-500' : 'text-emerald-500'}
+                    strokeHex={conflictCount > 0 ? '#f43f5e' : '#10b981'}
+                    sparkPoints={conflictCount === 0 ? [8, 5, 3, 1, 0, 0] : [2, 4, 3, 5, conflictCount]}
+                  />
+                  <BentoStatCard
+                    label="Agenda Aktif"
+                    value={agendas.length}
+                    subLabel={`${unreadAgendas.length} belum dibaca`}
+                    colorClass="text-amber-500"
+                    strokeHex="#f59e0b"
+                    sparkPoints={[1, 2, 1, 3, 2, Math.max(1, agendas.length)]}
+                  />
+                </div>
+
+                {/* Preset Tema Instan & Kartu Ringkasan PNG */}
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-white/80 dark:bg-slate-900/75 backdrop-blur-md border border-slate-200 dark:border-slate-800">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 mr-1">
+                      <Palette className="w-3.5 h-3.5" /> Preset Tema:
+                    </span>
+                    {Object.entries(THEME_PRESETS).map(([pk, pv]) => (
+                      <button
+                        key={pk}
+                        onClick={() => handleSelectThemePreset(pk)}
+                        data-tip-title={`Preset Tema: ${pv.name}`}
+                        data-tip-cat="Tema Instan"
+                        data-tip-desc={pv.desc}
+                        className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border transition ${
+                          themePreset === pk
+                            ? `${accent.pill}`
+                            : 'bg-slate-100 dark:bg-slate-800 border-transparent text-slate-600 dark:text-slate-300 hover:border-teal-500/40'
+                        }`}
+                      >
+                        {pv.name}
+                      </button>
+                    ))}
                   </div>
-                ))}
+                  <button
+                    onClick={handleDownloadSummaryCard}
+                    data-tip-title="Unduh / Bagikan Kartu Ringkasan (PNG)"
+                    data-tip-cat="Publikasi"
+                    data-tip-desc="Membuat kartu visual ringkasan jadwal beresolusi tinggi (PNG) siap bagikan ke grup WA."
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold text-white ${accent.btn}`}
+                  >
+                    <ImageIcon className="w-3.5 h-3.5" /> Kartu Ringkasan PNG
+                  </button>
+                </div>
               </div>
 
               {/* 8: Calendar Grid 1 Bulan Interaktif + Agenda/Pengumuman TEPAT di bawah kartu statistik */}
-              <CalendarAgendaCard
-                calDate={calDate}
-                setCalDate={setCalDate}
-                selectedDateStr={selectedDateStr}
-                setSelectedDateStr={setSelectedDateStr}
-                agendas={agendas}
-                readAgendaIds={readAgendaIds}
-                onAddAgenda={handleAddAgenda}
-                onDeleteAgenda={handleDeleteAgenda}
-                onMarkAllRead={handleMarkAllAgendasRead}
-                accent={accent}
-                compact
-                readOnly={isPublicMode}
-              />
+              <div data-tour="calendar">
+                <CalendarAgendaCard
+                  calDate={calDate}
+                  setCalDate={setCalDate}
+                  selectedDateStr={selectedDateStr}
+                  setSelectedDateStr={setSelectedDateStr}
+                  agendas={agendas}
+                  readAgendaIds={readAgendaIds}
+                  onAddAgenda={handleAddAgenda}
+                  onDeleteAgenda={handleDeleteAgenda}
+                  onMarkAllRead={handleMarkAllAgendasRead}
+                  accent={accent}
+                  compact
+                  readOnly={isPublicMode}
+                />
+              </div>
 
               {/* 5: Font Family Mix (Editorial 2 Kolom) */}
               <div className="rounded-2xl p-5 md:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 grid md:grid-cols-[1.25fr_1fr] gap-5 items-center">
@@ -2230,17 +2828,38 @@ export default function App() {
               <div className="no-print flex flex-wrap items-center justify-between gap-2 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <div className="flex flex-wrap items-center gap-2">
                   <select
+                    value={schoolYear}
+                    onChange={(e) => handleSwitchPeriod(e.target.value, semester, 'carry_master')}
+                    data-tip-title="Pilih Tahun Pelajaran"
+                    data-tip-cat="Lintas Periode"
+                    data-tip-desc="Berpindah antar Tahun Pelajaran tanpa menghapus arsip jadwal periode lain."
+                    className="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800"
+                  >
+                    {schoolYears.map((yr) => (
+                      <option key={yr} value={yr}>{yr}</option>
+                    ))}
+                  </select>
+                  <select
                     value={semester}
-                    disabled={isPublicMode}
-                    onChange={(e) => setSemester(e.target.value)}
+                    onChange={(e) => handleSwitchPeriod(schoolYear, e.target.value, 'carry_master')}
                     data-tip-title="Pilih Semester"
-                    data-tip-cat="Filter Jadwal"
-                    data-tip-desc="Memisahkan penyimpanan jadwal untuk semester Ganjil dan Genap."
-                    className="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 disabled:opacity-70"
+                    data-tip-cat="Lintas Periode"
+                    data-tip-desc="Memisahkan jadwal, rombel, guru, ujian, & piket antara semester Ganjil dan Genap."
+                    className="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800"
                   >
                     <option value="Ganjil">Ganjil</option>
                     <option value="Genap">Genap</option>
                   </select>
+                  <button
+                    type="button"
+                    onClick={() => setShowPeriodManager(true)}
+                    data-tip-title="Kelola & Salin Lintas Periode"
+                    data-tip-cat="Periode"
+                    data-tip-desc="Tambah tahun pelajaran baru, transisi ke semester berikutnya, atau lihat arsip semua periode."
+                    className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-bold bg-sky-500/15 text-sky-600 dark:text-sky-300 border border-sky-500/30 hover:bg-sky-600 hover:text-white transition"
+                  >
+                    <CalendarRange className="w-3.5 h-3.5" /> Periode
+                  </button>
                   <select
                     value={daysCount}
                     disabled={isPublicMode}
@@ -2698,6 +3317,10 @@ export default function App() {
                                     ? teachers.find((t) => t.id === slot.teacherId)
                                     : null;
                                 const isFridayBlocked = day === 'Jumat' && period > fridayMaxPeriod;
+                                const dragStatus =
+                                  !isPublicMode && viewMode === 'class' && draggedSlot
+                                    ? getDragTargetStatus(day, period, selectedClass)
+                                    : null;
                                 return (
                                   <td
                                     key={day}
@@ -2719,9 +3342,13 @@ export default function App() {
                                         });
                                       }
                                     }}
-                                    className={`p-1.5 border border-slate-200 dark:border-slate-700 align-top ${
+                                    className={`p-1.5 border border-slate-200 dark:border-slate-700 align-top transition-colors ${
                                       isFridayBlocked
                                         ? 'bg-slate-100/70 dark:bg-slate-800/40 text-center text-[10px] text-slate-400'
+                                        : dragStatus === 'conflict'
+                                        ? 'bg-rose-500/15 ring-2 ring-inset ring-rose-500 cursor-not-allowed'
+                                        : dragStatus === 'safe'
+                                        ? 'bg-emerald-500/10 ring-2 ring-inset ring-emerald-500/70 cursor-copy'
                                         : !isPublicMode && viewMode === 'class'
                                         ? 'cursor-pointer hover:bg-teal-500/5'
                                         : ''
@@ -3732,10 +4359,10 @@ export default function App() {
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <label className="block space-y-1">
-                      <span className="text-[11px] font-semibold text-slate-500">5. Semester</span>
+                      <span className="text-[11px] font-semibold text-slate-500">5. Semester Aktif</span>
                       <select
                         value={semester}
-                        onChange={(e) => setSemester(e.target.value)}
+                        onChange={(e) => handleSwitchPeriod(schoolYear, e.target.value, 'carry_master')}
                         className="w-full px-3 py-2 rounded-xl font-bold bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                       >
                         <option value="Ganjil">Ganjil</option>
@@ -3743,12 +4370,25 @@ export default function App() {
                       </select>
                     </label>
                     <label className="block space-y-1">
-                      <span className="text-[11px] font-semibold text-slate-500">6. Tahun Pelajaran</span>
-                      <input
-                        value={schoolYear}
-                        onChange={(e) => setSchoolYear(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl font-bold bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
-                      />
+                      <span className="text-[11px] font-semibold text-slate-500">6. Tahun Pelajaran Aktif</span>
+                      <div className="flex gap-1.5">
+                        <select
+                          value={schoolYear}
+                          onChange={(e) => handleSwitchPeriod(e.target.value, semester, 'carry_master')}
+                          className="flex-1 px-3 py-2 rounded-xl font-bold bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                        >
+                          {schoolYears.map((yr) => (
+                            <option key={yr} value={yr}>{yr}</option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => setShowPeriodManager(true)}
+                          className={`px-3 py-2 rounded-xl text-[11px] font-bold text-white shrink-0 ${accent.btn}`}
+                        >
+                          Kelola
+                        </button>
+                      </div>
                     </label>
                   </div>
                   <label className="block space-y-1">
@@ -4322,6 +4962,41 @@ export default function App() {
                 )}
 
                 <button
+                  onClick={() => {
+                    setShowDrawer(false);
+                    setShowPeriodManager(true);
+                  }}
+                  data-tip-title="Manajer Lintas Semester & Tahun Pelajaran"
+                  data-tip-cat="Menu Laci"
+                  data-tip-desc="Kelola periode, pindah Ganjil/Genap, salin master data antar tahun pelajaran, atau buka arsip lama."
+                  className="w-full flex items-center justify-between p-3 rounded-2xl text-xs font-bold bg-sky-500/10 border border-sky-500/30 hover:border-teal-500 transition"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <CalendarRange className="w-4 h-4 text-sky-500" /> Lintas Semester & Tahun Pelajaran
+                  </span>
+                  <span className="text-[10px] font-bold text-sky-500">
+                    {schoolYear} ({semester})
+                  </span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setShowDrawer(false);
+                    setActiveTab('beranda');
+                    setShowSpotlightTour(true);
+                  }}
+                  data-tip-title="Mulai Tur Interaktif Spotlight"
+                  data-tip-cat="Panduan"
+                  data-tip-desc="Panduan langkah demi langkah menyorot elemen penting aplikasi."
+                  className="w-full flex items-center justify-between p-3 rounded-2xl text-xs font-bold bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 hover:border-teal-500 transition"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Compass className="w-4 h-4 text-amber-500" /> Tur Interaktif (Spotlight)
+                  </span>
+                  <span className="text-[10px] opacity-70">Mulai</span>
+                </button>
+
+                <button
                   onClick={() => navigateAndCloseDrawer('guide')}
                   data-tip-title="Petunjuk & Panduan (Guide)"
                   data-tip-cat="Menu Laci"
@@ -4738,7 +5413,7 @@ export default function App() {
                   autoFocus
                   value={cmdQuery}
                   onChange={(e) => setCmdQuery(e.target.value)}
-                  placeholder="Ketik perintah, menu, atau nama guru..."
+                  placeholder='Ketik perintah, guru, atau tanya AI (cth: "kosong senin jam 2", "genap")...'
                   className="flex-1 bg-transparent outline-none text-sm"
                 />
                 <button onClick={() => setShowCmdPalette(false)}>
@@ -5029,6 +5704,37 @@ export default function App() {
             </button>
           </div>
         )}
+
+        {/* Manajer Lintas Semester & Tahun Pelajaran */}
+        <PeriodManagerModal
+          open={showPeriodManager}
+          onClose={() => setShowPeriodManager(false)}
+          schoolYear={schoolYear}
+          semester={semester}
+          schoolYears={schoolYears}
+          onAddSchoolYear={handleAddSchoolYear}
+          schedulesByPeriod={schedulesByPeriod}
+          teachersByPeriod={teachersByPeriod}
+          classesByPeriod={classesByPeriod}
+          examByPeriod={examByPeriod}
+          onSwitchPeriod={handleSwitchPeriod}
+          onClonePeriodData={handleClonePeriodData}
+          onDeletePeriodArchive={handleDeletePeriodArchive}
+          isPublicMode={isPublicMode}
+          accent={accent}
+        />
+
+        {/* Interactive Spotlight Onboarding Tour */}
+        <SpotlightTour
+          open={showSpotlightTour}
+          onClose={() => {
+            setShowSpotlightTour(false);
+            try {
+              localStorage.setItem('jp_onboarded', 'true');
+            } catch {}
+          }}
+          accent={accent}
+        />
 
         {/* Toast Notification + Undo */}
         {toast && (

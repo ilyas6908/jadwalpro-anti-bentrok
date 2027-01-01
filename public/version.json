@@ -1,7 +1,7 @@
 {
   "name": "JadwalPro Anti-Bentrok",
-  "version": "2.9.1",
-  "buildNumber": 12,
-  "build": "20261231-12",
-  "notes": "v2.9.1 (Build 12): Penambahan @tahun berjalan otomatis pada footer aplikasi, dokumen cetak, Excel, pesan WA, & PAKETAPLIKASI.MD."
+  "version": "3.0.0",
+  "buildNumber": 13,
+  "build": "20270101-13",
+  "notes": "v3.0.0 (Build 13): Dukungan penuh Lintas Semester & Tahun Pelajaran (Manajer Periode & Arsip Terpisah), KPI Bento + Sparklines, Confetti 0 Bentrok, Kartu Ringkasan PNG, Tur Spotlight Interaktif, Drag-and-Drop Anti-Bentrok Live, AI Smart Query Ctrl+K, & 4 Preset Tema Instan."
 }

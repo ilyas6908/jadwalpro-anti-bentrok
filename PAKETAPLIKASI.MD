@@ -1,12 +1,12 @@
-# PAKET APLIKASI — Blueprint Standar Otomatis (UI/UX Modern, Multi-Device, GitHub & Vercel)
+# PAKET APLIKASI — Blueprint Standar Otomatis (25 Pilar UI/UX Modern, Multi-Device, GitHub & Vercel)
 
 > **Status:** Paket Standar Wajib Aktif (Tersinkron dengan `SKILL.md` & `GEMINI.md` Global)  
 > **Pemilik:** Ilyas Auliya Alqarany (`ilyas6908` / `ilyas6908@gmail.com`)  
-> **Aturan Otomatis:** Setiap kali membuat **aplikasi web baru** atau meningkatkan aplikasi yang sudah ada, **terapkan seluruh 20 Pilar di bawah ini secara otomatis** agar setiap aplikasi selalu tampil **profesional, modern, kekinian, keren, dan menarik perhatian**.
+> **Aturan Otomatis:** Setiap kali membuat **aplikasi web baru** atau meningkatkan aplikasi yang sudah ada, **terapkan seluruh 25 Pilar di bawah ini secara otomatis** agar setiap aplikasi selalu tampil **profesional, modern, kekinian, keren, dan menarik perhatian**.
 
 ---
 
-## Ringkasan Cepat (Checklist 20 Pilar Wajib)
+## Ringkasan Cepat (Checklist 25 Pilar Wajib)
 
 ### A. Pilar Tampilan Modern, Kekinian & Menarik Perhatian
 
@@ -34,6 +34,13 @@
 - [ ] **18. Onboarding Cepat 3-Langkah & Toast Undo** — Panduan mulai cepat untuk pengguna pertama kali (`localStorage`), plus notifikasi toast interaktif lengkap dengan tombol **Urungkan (`Undo`)** pada aksi hapus/reset agar aman dari salah klik.
 - [ ] **19. PWA Multi-Device Installable + Mode Baca Publik & QR Dinamis** — Ikon PNG resmi (`192`, `512`, `maskable`), `manifest.json` lengkap, meta Apple/iOS/iPadOS, precache Service Worker, tombol **Instal App**, serta **Mode Baca Publik (`?mode=publik`)** & **QR Code** siap bagikan.
 - [ ] **20. Dokumen Cetak Resmi & Ekspor Excel (`.xlsx`) Standar Instansi** — Kop surat 2 baris (Instansi Induk di baris 1, Dinas/Unit di baris 2, logo kiri/kanan, nomor SK opsional), tanda tangan pejabat, footer rata kiri (`<Nama Aplikasi> by Ilyas Auliya Alqarany @<tahun berjalan> • Seri Versi ...`) & rata kanan (`Waktu Unduh / Cetak: <Tanggal, Jam>`), serta *code-splitting* bundle agar muat cepat di HP.
+
+### D. Pilar Flagship Interaktif & Multi-Periode (Next-Level SaaS)
+- [ ] **21. Animated KPI Counter, Mini Sparklines & Live Sync Pulse** — Angka kartu statistik berhitung naik halus (*count-up animation*), dilengkapi grafik garis mini SVG (*sparkline*) atau *progress ring*, serta indikator status aktif/offline berkedip (*Live Pulse*).
+- [ ] **22. Micro-Celebration Confetti & Shareable Summary Card (PNG)** — Efek perayaan ringan (partikel confetti halus) saat pencapaian optimal (mis. `0 bentrok`), ditambah tombol **"Buat Kartu Ringkasan (PNG)"** berbasis Canvas siap unduh atau bagikan via Web Share API ke WhatsApp/sosial media.
+- [ ] **23. Interactive Spotlight Onboarding Tour** — Tur interaktif yang menyorot langsung elemen UI nyata di layar (*spotlight overlay* + gelembung langkah + lompat otomatis) agar pengguna baru langsung mahir dalam hitungan detik.
+- [ ] **24. Drag-and-Drop Conflict Highlight & AI Smart Query (`Ctrl+K`)** — Fitur seret-lepas dengan penanda warna real-time hijau (aman) vs merah (bentrok), serta dukungan tanya-jawab bahasa alami di *Command Palette* (mis. cari slot/guru kosong atau pindah periode langsung).
+- [ ] **25. Preset Tema Instan & Arsitektur Lintas Periode (Semester & Tahun Pelajaran)** — Pilihan *Theme Preset* instan (*Emerald School*, *Cyber Slate*, *Executive Navy*, *Warm Paper*), serta manajer multi-periode agar seluruh data operasional, master, & laporan terarsip rapi **lintas semester dan lintas tahun pelajaran** tanpa saling menimpa.
 
 ---
 
@@ -282,3 +289,22 @@ Setiap kali aplikasi selesai dibuat atau diperbarui:
 ## 20. Dokumen Cetak Resmi & Ekspor Excel (`.xlsx`) Standar Instansi + Code-Splitting
 - Dokumen cetak mendukung **kop surat 2 baris** (Instansi Induk di baris 1, Dinas/Unit di baris 2, logo kiri/kanan, nomor SK opsional), blok tanda tangan pejabat, dan footer seragam (`@<tahun berjalan>` rata kiri, waktu unduh/cetak tanggal & jam rata kanan).
 - Ekspor `.xlsx` multi-sheet wajib memakai **code-splitting** (`dynamic import()` / `manualChunks`) agar bundle awal tetap ringan dan cepat dibuka di HP.
+
+## 21. Animated KPI Counter, Mini Sparklines & Live Sync Pulse
+- Angka KPI pada kartu statistik beranda menganimasikan hitung-naik (`requestAnimationFrame`) dan menghormati `prefers-reduced-motion`.
+- Sertakan grafik mini SVG (*sparkline* / *progress ring*) ringan serta badge indikator **Live / Offline Ready Pulse**.
+
+## 22. Micro-Celebration Confetti & Shareable Summary Card (PNG)
+- Tampilkan burst confetti kanvas ringan saat pencapaian utama (seperti Generate Jadwal `0 bentrok`), otomatis bersih dalam 1.5–2 detik.
+- Sediakan generator **Kartu Ringkasan (PNG)** berbasis `<canvas>` (memuat nama instansi, periode, statistik utama, dan footer `@<tahun berjalan>`) siap unduh/bagikan ke WhatsApp.
+
+## 23. Interactive Spotlight Onboarding Tour
+- Sediakan tombol **Tur Interaktif** yang menyorot elemen nyata di antarmuka secara berurutan dengan backdrop redup, scroll otomatis, dan tombol Lanjut/Lewati.
+
+## 24. Drag-and-Drop Conflict Highlight & AI Smart Query (`Ctrl+K`)
+- Saat menyeret kartu jadwal/slot, evaluasi calon target secara real-time untuk memberi sorotan hijau (aman) atau merah (bentrok guru/ruangan).
+- Perluas *Command Palette* (`Ctrl+K`) dengan parser bahasa alami untuk pertanyaan cepat (mis. *"kosong senin jam 3"*, *"bentrok"*, *"pindah genap"*).
+
+## 25. Preset Tema Instan & Arsitektur Lintas Periode (Semester & Tahun Pelajaran)
+- Sediakan minimal 4 **Preset Tema** (*Emerald School*, *Cyber Slate*, *Executive Navy*, *Warm Paper*) untuk ganti nuansa satu klik.
+- Untuk aplikasi akademik/operasional periodik, wajib mendukung **Manajer Lintas Periode**: master data, jadwal, ujian, piket, & laporan tersimpan terpisah per `Tahun Pelajaran | Semester` dengan opsi duplikasi master antar periode serta arsip riwayat yang tidak saling menimpa.
