@@ -1,28 +1,39 @@
-# PAKET APLIKASI — Blueprint Standar Otomatis (UI/UX, Multi-Device, GitHub & Vercel)
+# PAKET APLIKASI — Blueprint Standar Otomatis (UI/UX Modern, Multi-Device, GitHub & Vercel)
 
-> **Status:** Paket Standar Wajib Aktif  
-> **Pemilik:** Ilyas (`ilyas6908` / `ilyas6908@gmail.com`)  
-> **Aturan Otomatis:** Setiap kali membuat **aplikasi web baru** (atau meningkatkan aplikasi yang sudah ada), **terapkan seluruh 15 modul di bawah ini secara otomatis** tanpa perlu diminta ulang.
+> **Status:** Paket Standar Wajib Aktif (Tersinkron dengan `SKILL.md` & `GEMINI.md` Global)  
+> **Pemilik:** Ilyas Auliya Alqarany (`ilyas6908` / `ilyas6908@gmail.com`)  
+> **Aturan Otomatis:** Setiap kali membuat **aplikasi web baru** atau meningkatkan aplikasi yang sudah ada, **terapkan seluruh 20 Pilar di bawah ini secara otomatis** agar setiap aplikasi selalu tampil **profesional, modern, kekinian, keren, dan menarik perhatian**.
 
 ---
 
-## Ringkasan Cepat (Checklist 15 Pilar)
+## Ringkasan Cepat (Checklist 20 Pilar Wajib)
 
-- [ ] **1. Linear Magic Border** — Cahaya `conic-gradient` berputar mulus mengelilingi kartu unggulan gelap tipis.
+### A. Pilar Tampilan Modern, Kekinian & Menarik Perhatian
+
+- [ ] **1. Linear Magic Border** — Cahaya `conic-gradient` berputar mulus (`@property --magic-angle`) mengelilingi tepian kartu unggulan gelap tipis.
 - [ ] **2. Gradient Text Effect** — Judul utama besar dengan `background-clip: text` multi-warna bergerak lembut.
-- [ ] **3. Hero Banner Typing Text Effect** — Hero gelap modern + pendar cahaya pojok kanan atas + headline mengetik bergantian (JS) + kursor berkedip.
-- [ ] **4. Dark/Light Mode Toggle** — Sakelar tema malam/siang halus (latar, teks, border, kartu ringkasan) + ikon SVG matahari/bulan + simpan di `localStorage`.
-- [ ] **5. Font Family Mix (Editorial 2 Kolom)** — Serif klasik (headline besar) + Sans-Serif bersih (paragraf) + blok Monospace berwarna di sampingnya.
+- [ ] **3. Hero Banner Typing Text Effect** — Hero gelap modern (`#071019`) + pendar cahaya radial pojok kanan atas + headline mengetik bergantian (JS) + kursor `|` berkedip.
+- [ ] **4. Dark/Light Mode Toggle + Accent Color Switcher** — Sakelar tema malam/siang halus (`[data-theme="dark"/"light"]`, ikon SVG matahari/bulan, `localStorage`) + pilihan warna aksen modern (Teal, Indigo, Emerald, Rose).
+- [ ] **5. Font Family Mix (Editorial 2 Kolom)** — Serif klasik (*Playfair Display*) untuk headline besar + Sans-Serif bersih (*Plus Jakarta Sans*) untuk paragraf + blok Monospace (*JetBrains Mono*) berwarna di kolom sampingnya.
 - [ ] **6. Avatar Initials Generator** — Ambil maks. 2 huruf inisial secara real-time (contoh `Raka Pratama` → `RP`) dalam lencana lingkaran bergradien.
-- [ ] **7. Floating WhatsApp CTA** — Tombol lingkaran hijau WA pojok kanan bawah + gelembung sapaan buka/tutup + format nomor universal **`+628XXXXXX`**.
-- [ ] **8. Calendar Grid 1 Bulan + Agenda/Pengumuman + Badge WA** — Grid 7 kolom (`Min–Sab`), panah bulan prev/next, klik tanggal untuk tambah agenda/pengumuman, **ditampilkan di bawah kartu statistik halaman utama**, notifikasi menempel di **gelembung WA berupa lingkaran merah berkedip berisi angka jumlah** (+ sinkron lonceng topbar).
-- [ ] **9. Infinite Logo Slider (Marquee Mitra)** — Pita logo/kartu mitra horizontal tanpa putus, animasi CSS marquee halus, *gradient mask* pudar kiri/kanan, *pause on hover*, dan tautan klik langsung ke situs resmi masing-masing.
-- [ ] **10. Smart Floating Menu Tooltip Engine** — Kartu petunjuk melayang modern (`.sim-hover-tip`) setiap kursor mengarah ke seluruh menu (sidebar, tab, sub-tab, topbar, dock bawah, laci *Lainnya*, mitra), adaptif tema gelap/terang, *auto-flip*, anti-dobel tooltip, ramah layar sentuh, dan sakelar **`Alt + H` / menu *Lainnya***.
-- [ ] **11. Bottom Navigation Bar 5-Slot Multi-Device** — `Home`, 3 menu utama aplikasi, dan **`Lainnya`** (membuka *drawer* semua menu sisa). Wajib responsif di **HP, Tablet, iOS, iPad, Android, PC, Laptop, Mac** (`env(safe-area-inset-bottom)`).
+- [ ] **7. Floating WhatsApp CTA** — Tombol lingkaran hijau `#25d366` pojok kanan bawah + gelembung sapaan buka/tutup + format nomor baku **`+628XXXXXX`**.
+- [ ] **8. Calendar Grid 1 Bulan + Agenda/Pengumuman + Badge WA & Lonceng** — Grid 7 kolom (`Min–Sab`), panah prev/next, klik tanggal tambah agenda/pengumuman, **diletakkan tepat di bawah kartu statistik halaman utama**, badge lingkaran merah berkedip berisi angka di gelembung WA & lonceng topbar (non-admin hanya melihat isi penuh tanpa tombol Edit/Hapus).
+- [ ] **9. Infinite Logo Slider (Marquee Mitra)** — Pita logo/kartu mitra horizontal tanpa putus, *gradient mask* pudar kiri/kanan, *pause on hover*, dan tautan klik langsung ke situs resmi masing-masing.
+- [ ] **10. Smart Floating Menu Tooltip Engine** — Kartu petunjuk melayang modern (`.sim-hover-tip`, `role="tooltip"`) pada seluruh elemen navigasi, adaptif gelap/terang, *auto-flip* & *clamping*, anti-dobel `title`, ramah layar sentuh, dan sakelar **`Alt + H` / menu *Lainnya***.
+- [ ] **11. Bottom Navigation Bar 5-Slot Multi-Device** — `Home`, 3 menu utama aplikasi, dan **`Lainnya`** (*drawer* menu sisa). Responsif di **HP, Tablet, iOS, iPad, Android, PC, Laptop, Mac** (`env(safe-area-inset-bottom)`, target sentuh `>= 44px`).
+
+### B. Pilar Operasional, GitHub, Vercel & Versi
 - [ ] **12. Koneksi Akun GitHub & Vercel** — Verifikasi sesi `gh` & `vercel` ke akun `ilyas6908` (`ilyas6908@gmail.com`) tanpa pernah menyimpan token/kredensial di kode atau `.md`.
-- [ ] **13. Auto-Push GitHub & Auto-Deploy Vercel** — Setiap selesai membuat/mengubah aplikasi: uji/cek sintaks → `git commit` & `git push origin main` → deploy produksi Vercel (`--prod --yes`) → verifikasi HTTP `200 OK` → laporkan URL aktif.
-- [ ] **14. Auto-Update Petunjuk & Sinkron Versi** — Perbarui Petunjuk (`Guide`), tooltip hover, dan samakan seluruh angka versi (`sw.js`, `version.json`, `APP_VERSION`, `APP_BUILD`, `BUILD_NUMBER`).
-- [ ] **15. Notifikasi Perubahan Versi, Changelog & Footer `Versi / Build ke-N`** — Siapkan notifikasi perubahan versi (cek `/version.json` & catatan rilis sekali tampil per versi baru, anti-loop), catat riwayat versi (*Changelog*), dan tampilkan **`Versi X.Y.Z • Build ke-N`** di bagian bawah aplikasi.
+- [ ] **13. Auto-Push GitHub & Auto-Deploy Vercel** — Setiap selesai membuat/mengubah aplikasi: uji/cek sintaks & build → `git commit` & `git push origin main` → deploy produksi Vercel (`--prod --yes`) → verifikasi HTTP `200 OK` → laporkan URL aktif.
+- [ ] **14. Auto-Update Petunjuk & Sinkron Versi Penuh** — Perbarui Petunjuk (`Guide`), tooltip hover, dan samakan seluruh angka versi (`sw.js`, `version.json`, `APP_VERSION`, `BUILD_NUMBER`, `APP_BUILD`, `index.html`) agar tidak pernah terjadi loop update.
+- [ ] **15. Notifikasi Perubahan Versi, Changelog & Footer `Seri Versi / Build / @tahun`** — Siapkan cek `/version.json` & notifikasi rilis sekali tampil per versi baru (anti-loop), modal *Changelog*, pill **`Seri Versi vX.Y.Z • Build N • Cek Update`**, dan footer **`<Nama Aplikasi> by Ilyas Auliya Alqarany @<tahun berjalan>`** di bagian bawah halaman utama & di setiap dokumen cetak/Excel.
+
+### C. Pilar Pengalaman Pengguna Kelas Profesional (SaaS Modern)
+- [ ] **16. Bento Grid, Glassmorphism Halus & Scroll-Reveal** — Kartu statistik & fitur dengan tata letak *Bento Grid* rapi, efek kaca lembut (`backdrop-blur-md`), specular border tipis, animasi *micro-interaction* hover (`scale`, *magnetic glow*), serta hormati `prefers-reduced-motion`.
+- [ ] **17. Command Palette (`Ctrl+K`), Skeleton Loading & Empty State Ilustratif** — Pencarian cepat global (`Ctrl+K` / `Cmd+K`) untuk menu/aksi/data, *skeleton shimmer* saat memuat data, dan *empty state* menarik dengan ikon + tombol aksi saat data kosong.
+- [ ] **18. Onboarding Cepat 3-Langkah & Toast Undo** — Panduan mulai cepat untuk pengguna pertama kali (`localStorage`), plus notifikasi toast interaktif lengkap dengan tombol **Urungkan (`Undo`)** pada aksi hapus/reset agar aman dari salah klik.
+- [ ] **19. PWA Multi-Device Installable + Mode Baca Publik & QR Dinamis** — Ikon PNG resmi (`192`, `512`, `maskable`), `manifest.json` lengkap, meta Apple/iOS/iPadOS, precache Service Worker, tombol **Instal App**, serta **Mode Baca Publik (`?mode=publik`)** & **QR Code** siap bagikan.
+- [ ] **20. Dokumen Cetak Resmi & Ekspor Excel (`.xlsx`) Standar Instansi** — Kop surat 2 baris (Instansi Induk di baris 1, Dinas/Unit di baris 2, logo kiri/kanan, nomor SK opsional), tanda tangan pejabat, footer rata kiri (`<Nama Aplikasi> by Ilyas Auliya Alqarany @<tahun berjalan> • Seri Versi ...`) & rata kanan (`Waktu Unduh / Cetak: <Tanggal, Jam>`), serta *code-splitting* bundle agar muat cepat di HP.
 
 ---
 
@@ -247,4 +258,27 @@ Setiap kali aplikasi selesai dibuat atau diperbarui:
   - Saat pengguna pertama kali membuka versi baru (`localStorage.getItem('<app>_seen_version') !== currentKey`), tampilkan notifikasi/banner **"Pembaruan Aplikasi: Versi X.Y.Z (Build ke-N)"** berisi ringkasan perubahan terbaru dan simpan kunci versi di `localStorage` ketika ditutup agar tidak pernah muncul berulang kali (*anti-loop*).
 - **Footer Wajib di Bagian Bawah Halaman & Dokumen Cetak:**
   - Di halaman utama (tepat di atas *Bottom Navigation Bar*, `no-print`): tampilkan pill monospaced **`Seri Versi vX.Y.Z • Build N • Cek Update`** (klik untuk cek `/version.json` langsung & buka Riwayat Versi) bersama footer **`<Nama Aplikasi> by Ilyas Auliya Alqarany @<tahun berjalan>`**.
-  - Pada seluruh **dokumen cetak / PDF & Excel**: sertakan footer bawah (rata kiri: **`<Nama Aplikasi> by Ilyas Auliya Alqarany @<tahun berjalan> • Seri Versi vX.Y.Z • Build N`**, rata kanan: **`Dicetak / Diunduh: <Tanggal, Jam>`**).
+  - Pada seluruh **dokumen cetak / PDF & Excel**: sertakan footer bawah (rata kiri: **`<Nama Aplikasi> by Ilyas Auliya Alqarany @<tahun berjalan> • Seri Versi vX.Y.Z • Build N`**, rata kanan: **`Waktu Unduh / Cetak: <Tanggal, Jam>`**).
+
+---
+
+## 16. Bento Grid, Glassmorphism Halus & Scroll-Reveal
+- Susun kartu statistik & fitur di Beranda menggunakan tata letak **Bento Grid** modern dengan proporsi konsisten.
+- Terapkan efek kaca halus (`backdrop-filter: blur(12px)`) dan *specular border* tipis agar tampak modern di tema gelap maupun terang.
+- Beri animasi *micro-interaction* hover (`translateY(-2px)`, *glow* halus) dan hormati `@media (prefers-reduced-motion: reduce)`.
+
+## 17. Command Palette (`Ctrl+K`), Skeleton Loading & Empty State Ilustratif
+- Sediakan pencarian cepat global (`Ctrl+K` / `Cmd+K`) untuk membuka menu, menjalankan aksi cepat, atau mencari data.
+- Tampilkan *skeleton shimmer* saat data/halaman sedang dimuat dan *empty state* yang komunikatif (ikon, judul, tombol aksi CTA) saat daftar masih kosong.
+
+## 18. Onboarding Cepat 3-Langkah & Toast Undo
+- Bantu pengguna baru memahami alur utama dalam 10 detik melalui kartu *Quick-Start* 3 langkah (tersimpan di `localStorage` bila sudah ditutup).
+- Lindungi aksi hapus/reset data menggunakan toast interaktif berisi tombol **Urungkan (`Undo`)** agar pengguna tidak kehilangan data akibat salah klik.
+
+## 19. PWA Multi-Device Installable + Mode Baca Publik & QR Dinamis
+- Wajib lengkapi ikon PNG resmi (`192x192`, `512x512`, `maskable`), `manifest.json` lengkap, meta Apple/iOS/iPadOS (`apple-touch-icon`, `apple-mobile-web-app-capable`), precache Service Worker, dan tombol **Instal App**.
+- Sediakan **Mode Baca Publik (`?mode=publik`)** dan **QR Code dinamis** agar aplikasi dapat dipantau lintas perangkat tanpa harus login admin.
+
+## 20. Dokumen Cetak Resmi & Ekspor Excel (`.xlsx`) Standar Instansi + Code-Splitting
+- Dokumen cetak mendukung **kop surat 2 baris** (Instansi Induk di baris 1, Dinas/Unit di baris 2, logo kiri/kanan, nomor SK opsional), blok tanda tangan pejabat, dan footer seragam (`@<tahun berjalan>` rata kiri, waktu unduh/cetak tanggal & jam rata kanan).
+- Ekspor `.xlsx` multi-sheet wajib memakai **code-splitting** (`dynamic import()` / `manualChunks`) agar bundle awal tetap ringan dan cepat dibuka di HP.
