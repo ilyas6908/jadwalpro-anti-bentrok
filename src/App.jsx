@@ -2363,6 +2363,30 @@ export default function App() {
           {/* TAB BERANDA */}
           {activeTab === 'beranda' && (
             <div className="space-y-6">
+              {/* 9 & 26: Parade Foto Sinar Memancar Mitra + Infinite Logo Slider (Paling Atas Halaman Utama) */}
+              <div className="space-y-2">
+                <div id="jp-partner-top" />
+                <div className="marquee-wrap py-3 border-y border-slate-200 dark:border-slate-800">
+                  <div className="marquee-track gap-3 items-center">
+                    {[...PARTNER_LINKS, ...PARTNER_LINKS].map((brand, idx) => (
+                      <a
+                        key={idx}
+                        href={safeUrl(brand.url)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-tip-title={`Mitra: ${brand.name}`}
+                        data-tip-cat="Tautan Resmi"
+                        data-tip-desc={`Buka situs resmi ${brand.name} di tab baru.`}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-teal-500 hover:text-teal-500 transition shadow-xs"
+                      >
+                        <span>{brand.name}</span>
+                        <ExternalLink className="w-3 h-3 opacity-60" />
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
               {showOnboarding && !isPublicMode && (
                 <div className="rounded-2xl p-4 bg-gradient-to-r from-teal-500/10 via-indigo-500/10 to-purple-500/10 border border-teal-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
@@ -2676,27 +2700,6 @@ export default function App() {
                       </div>
                     );
                   })}
-                </div>
-              </div>
-
-              {/* 9: Infinite Logo Slider */}
-              <div className="marquee-wrap py-3 border-y border-slate-200 dark:border-slate-800">
-                <div className="marquee-track gap-3 items-center">
-                  {[...PARTNER_LINKS, ...PARTNER_LINKS].map((brand, idx) => (
-                    <a
-                      key={idx}
-                      href={safeUrl(brand.url)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      data-tip-title={`Mitra: ${brand.name}`}
-                      data-tip-cat="Tautan Resmi"
-                      data-tip-desc={`Buka situs resmi ${brand.name} di tab baru.`}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-teal-500 hover:text-teal-500 transition shadow-xs"
-                    >
-                      <span>{brand.name}</span>
-                      <ExternalLink className="w-3 h-3 opacity-60" />
-                    </a>
-                  ))}
                 </div>
               </div>
             </div>

@@ -1,8 +1,15 @@
-export const APP_VERSION = '3.2.0';
-export const BUILD_NUMBER = 15;
-export const APP_BUILD = '20270102-15';
+export const APP_VERSION = '3.3.0';
+export const BUILD_NUMBER = 16;
+export const APP_BUILD = '20270102-16';
 
 export const CHANGELOG_HISTORY = [
+  {
+    version: '3.3.0',
+    buildNumber: 16,
+    build: '20270102-16',
+    date: '02 Jan 2027',
+    summary: 'Pemasangan Parade Foto Sinar Memancar Mitra (Pilar 26) & Infinite Logo Slider di bagian paling atas Beranda Utama sesuai pembaruan PAKETAPLIKASI.MD.',
+  },
   {
     version: '3.2.0',
     buildNumber: 15,
