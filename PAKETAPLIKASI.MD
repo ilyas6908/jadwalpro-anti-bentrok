@@ -20,7 +20,7 @@
 - [ ] **8. Calendar Grid 1 Bulan + Agenda/Pengumuman + Badge WA & Lonceng** — Grid 7 kolom (`Min–Sab`), panah prev/next, klik tanggal tambah agenda/pengumuman, **diletakkan tepat di bawah kartu statistik halaman utama**, badge lingkaran merah berkedip berisi angka di gelembung WA & lonceng topbar (non-admin hanya melihat isi penuh tanpa tombol Edit/Hapus).
 - [ ] **9. Infinite Logo Slider (Marquee Mitra)** — Pita logo/kartu mitra horizontal tanpa putus, *gradient mask* pudar kiri/kanan, *pause on hover*, dan tautan klik langsung ke situs resmi masing-masing.
 - [ ] **10. Smart Floating Menu Tooltip Engine** — Kartu petunjuk melayang modern (`.sim-hover-tip`, `role="tooltip"`) pada seluruh elemen navigasi, adaptif gelap/terang, *auto-flip* & *clamping*, anti-dobel `title`, ramah layar sentuh, dan sakelar **`Alt + H` / menu *Lainnya***.
-- [ ] **11. Bottom Navigation Bar 5-Slot Multi-Device** — `Home`, 3 menu utama aplikasi, dan **`Lainnya`** (*drawer* menu sisa). Responsif di **HP, Tablet, iOS, iPad, Android, PC, Laptop, Mac** (`env(safe-area-inset-bottom)`, target sentuh `>= 44px`).
+- [ ] **11. Bottom Navigation Bar 5-Slot Pill-Glass Multi-Device** — Bilah gelap *teal-charcoal* (`#0F1D22`), 5 slot: `Beranda`/`Home`, 3 menu utama aplikasi, dan **`Lainnya`** (*drawer* menu sisa), item aktif berbentuk **kapsul pill kaca** (`border-radius: 16px`, `rgba(45,212,191,0.12)`, border `rgba(94,234,212,0.34)`, aksen `#5EEAD4`), responsif di **HP, Tablet, iOS, iPad, Android, PC, Laptop, Mac** (`env(safe-area-inset-bottom)`, target sentuh `>= 44px`).
 
 ### B. Pilar Operasional, GitHub, Vercel & Versi
 - [ ] **12. Koneksi Akun GitHub & Vercel** — Verifikasi sesi `gh` & `vercel` ke akun `ilyas6908` (`ilyas6908@gmail.com`) tanpa pernah menyimpan token/kredensial di kode atau `.md`.
@@ -187,8 +187,8 @@ function getInitials(name) {
 - Adaptif Mode Gelap & Mode Terang, delay awal `~170ms` (pindah antar-menu `~40ms`), *auto-flip* & *viewport clamping*, sembunyikan atribut `title` bawaan sementara agar tidak dobel, dukung fokus keyboard (`focusin`/`Escape`), otomatis nonaktif di layar sentuh (`@media (hover: none), (pointer: coarse)`).
 - Sakelar hidup/mati tersimpan di `localStorage` via **`Alt + H`** dan/atau tombol toggle **Petunjuk Hover Menu: Aktif/Nonaktif** di menu *Lainnya*.
 
-### 11. Bottom Navigation Bar 5-Slot Multi-Device
-- Tata letak 5 tombol selalu sejajar rapi:
+### 11. Bottom Navigation Bar 5-Slot Pill-Glass Multi-Device
+- Bilah gelap *teal-charcoal* (`#0F1D22`) dengan item aktif kapsul **Pill-Glass** (`border-radius: 16px`, `rgba(45,212,191,0.12)`, border `rgba(94,234,212,0.34)`, aksen `#5EEAD4`, adaptif terang/gelap), `env(safe-area-inset-bottom)`, dan tata letak 5 tombol selalu sejajar rapi:
   1. **Home** (Beranda / Dashboard)
   2. **Menu Utama 1** (sesuai domain aplikasi)
   3. **Menu Utama 2** (sesuai domain aplikasi)

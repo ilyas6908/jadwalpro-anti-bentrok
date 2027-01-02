@@ -1,8 +1,15 @@
-export const APP_VERSION = '3.1.0';
-export const BUILD_NUMBER = 14;
-export const APP_BUILD = '20270101-14';
+export const APP_VERSION = '3.2.0';
+export const BUILD_NUMBER = 15;
+export const APP_BUILD = '20270102-15';
 
 export const CHANGELOG_HISTORY = [
+  {
+    version: '3.2.0',
+    buildNumber: 15,
+    build: '20270102-15',
+    date: '02 Jan 2027',
+    summary: 'Sinkron standar Navigasi Bawah 5-Slot Pill-Glass Teal-Mint (#0F1D22, kapsul aktif rgba(45,212,191,0.12), border rgba(94,234,212,0.34), aksen #5EEAD4) sesuai Pilar 11 PAKETAPLIKASI.MD.',
+  },
   {
     version: '3.1.0',
     buildNumber: 14,

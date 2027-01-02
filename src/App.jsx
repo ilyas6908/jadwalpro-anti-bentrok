@@ -4745,14 +4745,14 @@ export default function App() {
         {/* Notifikasi Versi Baru, Changelog & Footer Versi/Build ke-N */}
         {!kioskMode && <VersionStatusAndModal accent={accent} showToast={showToast} />}
 
-        {/* 11: Bottom Navigation Bar 5-Slot Multi-Device */}
+        {/* 11: Bottom Navigation Bar 5-Slot Pill-Glass Multi-Device */}
         {!kioskMode && (
-          <nav className="no-print fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-t border-slate-200 dark:border-teal-500/30 px-2 pt-1.5 pb-[max(8px,env(safe-area-inset-bottom))]">
-            <div className="max-w-3xl mx-auto grid grid-cols-5 gap-1">
+          <nav className="no-print fixed bottom-0 left-0 right-0 z-40 bg-[#0F1D22]/96 backdrop-blur-lg border-t border-teal-300/20 px-2 pt-1.5 pb-[max(8px,env(safe-area-inset-bottom))] shadow-[0_-8px_28px_rgba(0,0,0,0.34)]">
+            <div className="max-w-3xl mx-auto grid grid-cols-5 gap-1.5">
               {[
                 {
                   id: 'beranda',
-                  label: 'Home',
+                  label: 'Beranda',
                   icon: Home,
                   cat: 'Navigasi Utama',
                   desc: 'Beranda ringkasan sekolah, statistik, kalender 1 bulan & agenda terbaru.',
@@ -4791,10 +4791,10 @@ export default function App() {
                     data-tip-title={item.label}
                     data-tip-cat={item.cat}
                     data-tip-desc={item.desc}
-                    className={`min-h-[44px] flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl text-[11px] font-semibold transition ${
+                    className={`min-h-[48px] flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl text-[11px] transition border ${
                       active
-                        ? `${accent.pill} border`
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                        ? 'bg-teal-400/[0.12] border-teal-300/[0.34] text-[#5EEAD4] font-bold shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                        : 'border-transparent text-[#c8d6d8] font-semibold hover:text-white hover:bg-teal-300/[0.08]'
                     }`}
                   >
                     <Icon className="w-4 h-4 mb-0.5" />
@@ -4808,10 +4808,10 @@ export default function App() {
                 data-tip-title="Lainnya"
                 data-tip-cat="Drawer Menu"
                 data-tip-desc="Buka laci berisi Pengaturan Kop, Petunjuk (Guide), Bagikan Link/QR, dan Sakelar Tooltip."
-                className={`min-h-[44px] flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl text-[11px] font-semibold transition ${
+                className={`min-h-[48px] flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl text-[11px] transition border ${
                   showDrawer || activeTab === 'deploy' || activeTab === 'guide' || activeTab === 'piket' || activeTab === 'ujian'
-                    ? `${accent.pill} border`
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    ? 'bg-teal-400/[0.12] border-teal-300/[0.34] text-[#5EEAD4] font-bold shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                    : 'border-transparent text-[#c8d6d8] font-semibold hover:text-white hover:bg-teal-300/[0.08]'
                 }`}
               >
                 <Menu className="w-4 h-4 mb-0.5" />
